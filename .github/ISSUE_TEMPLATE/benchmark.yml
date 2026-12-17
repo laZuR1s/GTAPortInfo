@@ -1,0 +1,51 @@
+name: Результат теста
+description: Добавить замер производительности или отчёт об играбельности порта GTA VI
+title: "[Тест] "
+body:
+  - type: input
+    id: port
+    attributes:
+      label: Репозиторий порта на GitHub
+      placeholder: https://github.com/owner/repository
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Проверенная версия
+      description: Укажите релиз, тег или хеш коммита.
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Источник и дата теста
+      description: Дайте ссылку на отчёт или видео с таймкодом. Для собственного теста укажите дату и приложите замеры ниже.
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Конфигурация и настройки
+      description: Укажите ОС, процессор, видеокарту, объём ОЗУ, разрешение, качество графики, масштабирование и генерацию кадров. Отметьте, если часть сведений неизвестна.
+    validations:
+      required: true
+  - type: textarea
+    id: scenario
+    attributes:
+      label: Сценарий и длительность
+      description: Где и как проходил тест? Сколько минут длилась сессия? Удалось ли завершить сценарий?
+    validations:
+      required: true
+  - type: textarea
+    id: performance
+    attributes:
+      label: Производительность
+      description: Приведите средний FPS, 1% low и способ замера, если есть данные.
+  - type: textarea
+    id: observations
+    attributes:
+      label: Играбельность и стабильность
+      description: Опишите состояние графики, транспорта и NPC. Укажите количество вылетов и зависаний, приложите скриншоты или отчёт.
+    validations:
+      required: true

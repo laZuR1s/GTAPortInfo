@@ -1,0 +1,39 @@
+# Java, Maven and Gradle
+*.class
+*.jar
+!gradle-wrapper.jar
+!maven-wrapper.jar
+target/
+.gradle/
+build/
+out/
+
+# React and TypeScript
+node_modules/
+dist/
+.next/
+.vite/
+*.tsbuildinfo
+coverage/
+
+# Browser tests
+playwright-report/
+test-results/
+playwright/.auth/
+
+# Local configuration and data
+.env
+.env.*
+!.env.example
+application-local.properties
+application-local.yml
+application-local.yaml
+*.log
+pgdata/
+
+# Editors and OS files
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db

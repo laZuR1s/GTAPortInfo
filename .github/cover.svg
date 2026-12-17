@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 270" width="1200" height="270" role="img" aria-labelledby="name">
+  <title id="name">GTAPortInfo — мониторинг фанатских портов GTA VI</title>
+  <defs>
+    <radialGradient id="sky" cx="78%" cy="70%" r="75%" gradientTransform="translate(0 -0.77) scale(1 2.1)">
+      <stop stop-color="#fb658b"/>
+      <stop offset=".22" stop-color="#8b398f"/>
+      <stop offset=".46" stop-color="#341d63"/>
+      <stop offset=".78" stop-color="#151337"/>
+      <stop offset="1" stop-color="#0e102a"/>
+    </radialGradient>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#fff395"/>
+      <stop offset=".44" stop-color="#ff9a70"/>
+      <stop offset="1" stop-color="#ff378c"/>
+    </linearGradient>
+    <linearGradient id="sea" x2="0" y2="1">
+      <stop stop-color="#341f61"/>
+      <stop offset="1" stop-color="#0d1028"/>
+    </linearGradient>
+    <linearGradient id="shade">
+      <stop stop-color="#0e102a"/>
+      <stop offset=".44" stop-color="#11112e"/>
+      <stop offset=".69" stop-color="#161336" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="windows" width="10" height="8" patternUnits="userSpaceOnUse">
+      <path d="M0 0h5" stroke="#8adcfe" stroke-width="3"/>
+    </pattern>
+    <clipPath id="disc">
+      <path d="M800 10h260v93H800zM800 106h260v16H800zM800 127h260v13H800zM800 146h260v10H800zM800 164h260v8H800zM800 181h260v6H800z"/>
+    </clipPath>
+  </defs>
+  <rect width="1200" height="270" fill="url(#sky)"/>
+  <g fill="#ffe0e9">
+    <circle cx="621" cy="64" r="1.6"/><circle cx="677" cy="39" r="1"/>
+    <circle cx="808" cy="46" r="1.4"/><circle cx="1093" cy="27" r="1.5"/>
+    <circle cx="1130" cy="85" r="1"/><circle cx="1021" cy="60" r="1.6"/>
+    <circle cx="734" cy="78" r="1.1"/><circle cx="1172" cy="45" r="1.2"/>
+  </g>
+  <circle cx="925" cy="126" r="98" fill="url(#sun)" clip-path="url(#disc)"/>
+  <path fill="#5a296d" d="M484 205v-39h117v-30h53v33h29v-63h23v38h44v-23h69v38h26v-31h21v31h22v14h28v-23h15v19h24v-27h14v-24h33v22h51v-28h25v49h86v-59h36v105Z"/>
+  <path fill="#13102e" d="M510 205v-20h103v-26h32v24h25v-50h46v38h20V94h10V82h18v12h10v69h15v-38h27v58h14v-12h13v-19h26v29h16v-9h22v14h25v-18h35v-21h20v30h17v-71l29-17v79h13V72h6V57h25v15h7v98h18v-43h36v47h14v-21h28v52Z"/>
+  <path stroke="#ff9bbe" stroke-width="2" d="M755 82V56m310 1V30M1005 107l27-16"/>
+  <path fill="url(#windows)" opacity=".6" d="M740 99h31v44h-31zM790 132h21v37h-21zM1009 114h17v46h-17zM1050 77h31v51h-31zM1110 132h21v25h-21z"/>
+  <path stroke="#ff74ad" stroke-width="3" d="M669 134h48m26-39h23m75 62h26m-26 7h26m180-90h37m-31 68h26m22-7h31m-426 26h8m155 20h9m52-7h29"/>
+  <path fill="url(#sea)" d="M0 205h1200v65H0z"/>
+  <path stroke="#e877ca" stroke-width="2" opacity=".62" d="M617 206h584m-456 9h74m35-3h140m18 9h63m-216 2h46m-35 10h101m-76 10h33m-6 12h45m143-27h54m-102 13h51m-424 6h88"/>
+  <path stroke="#ffa28e" stroke-width="3" d="M880 208h89m-65 9h44m-22 8h32m-57 13h32"/>
+  <path stroke="#64f5fa" fill="none" stroke-width="3" stroke-linejoin="round" d="M582 177h29l10-14 11 37 17-78 14 49 22-12h27l9-13 16 5"/>
+  <circle cx="737" cy="151" r="6" fill="#64f5fa"/>
+  <rect width="1200" height="270" fill="url(#shade)"/>
+  <g font-family="Segoe UI, Arial, sans-serif" font-weight="700">
+    <text x="54" y="147" font-size="88" letter-spacing="-4" fill="#fffaff">GTAPort<tspan fill="#ff85b2">Info</tspan></text>
+    <text x="60" y="193" font-size="19" fill="#97f1f7" letter-spacing="2.6">МОНИТОРИНГ ФАНАТСКИХ ПОРТОВ GTA VI</text>
+  </g>
+</svg>
