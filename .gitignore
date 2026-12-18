@@ -30,6 +30,7 @@ application-local.yml
 application-local.yaml
 *.log
 pgdata/
+/data/
 
 # Editors and OS files
 .idea/

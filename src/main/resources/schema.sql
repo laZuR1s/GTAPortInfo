@@ -1,0 +1,13 @@
+CREATE TABLE IF NOT EXISTS lab_snapshot (
+  taken BIGINT PRIMARY KEY, payload TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS hardware (
+  taken BIGINT PRIMARY KEY, payload TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS github_version (
+  repo VARCHAR(160) PRIMARY KEY, checked BIGINT NOT NULL, payload TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS version_log (
+  repo VARCHAR(160) NOT NULL, observed BIGINT NOT NULL, label VARCHAR(256) NOT NULL,
+  PRIMARY KEY(repo, observed)
+);
