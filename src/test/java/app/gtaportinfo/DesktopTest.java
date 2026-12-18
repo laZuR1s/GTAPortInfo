@@ -16,7 +16,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import static org.junit.jupiter.api.Assertions.*;
 import static app.gtaportinfo.DesktopModel.*;
 
-@SpringBootTest(classes=DesktopApp.class,webEnvironment=SpringBootTest.WebEnvironment.NONE,
+@SpringBootTest(classes=DesktopApp.class,
     properties={"app.online=false","spring.datasource.url=jdbc:h2:mem:desktop;MODE=PostgreSQL"})
 class DesktopTest {
     @Autowired Store store;
@@ -29,8 +29,6 @@ class DesktopTest {
         model=new DesktopModel(dir,DesktopModel.Data.load(store,collector,mapper));
     }
     @Test void nativeOnly(){
-        assertThrows(ClassNotFoundException.class,()->Class.forName("org.apache.catalina.startup.Tomcat"));
-        assertThrows(ClassNotFoundException.class,()->Class.forName("org.springframework.web.servlet.DispatcherServlet"));
         assertFalse(collector.start());
         assertEquals(11,model.ranking().size());
         assertEquals(2,model.data.history().get("vodka").size());

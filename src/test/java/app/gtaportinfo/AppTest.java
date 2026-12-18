@@ -2,41 +2,31 @@ package app.gtaportinfo;
 
 import com.fasterxml.jackson.databind.*;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import java.util.*;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.test.web.servlet.MockMvc;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import static app.gtaportinfo.Lab.*;
 
-@SpringBootTest(properties={"app.online=false","spring.datasource.url=jdbc:h2:mem:test;MODE=PostgreSQL",
+@SpringBootTest(classes=DesktopApp.class, properties={"app.online=false","spring.datasource.url=jdbc:h2:mem:test;MODE=PostgreSQL",
         "spring.datasource.username=sa","spring.datasource.password="})
-@AutoConfigureMockMvc
 class AppTest {
-    @Autowired MockMvc web;
+
     @Autowired ObjectMapper json;
     @Autowired Store store;
     @Autowired Collector collector;
 
-    @Test void bootstrapAndReadApi() throws Exception {
-        web.perform(get("/api/dashboard")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.lab.ports.length()").value(11))
-                .andExpect(jsonPath("$.lab.ports[0].name").value("vodka"))
-                .andExpect(jsonPath("$.lab.ports[0].fps").value(28.8))
-                .andExpect(jsonPath("$.history.vodka.length()").value(2))
-                .andExpect(jsonPath("$.state.online").value(false));
-        web.perform(get("/api/samples")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.rows[0].gpu").isString());
-        web.perform(post("/api/refresh").header("X-GTAPortInfo","refresh"))
-                .andExpect(jsonPath("$.started").value(false));
-        web.perform(post("/api/refresh")).andExpect(status().is4xxClientError());
+    @Test void bootstrapAndReadLocalData() throws Exception {
+        var data = DesktopModel.Data.load(store,collector,json);
+        assertEquals(11, data.lab().ports().size());
+        assertEquals("vodka", data.lab().ports().getFirst().name());
+        assertEquals(28.8, data.lab().ports().getFirst().fps());
+        assertEquals(2, data.history().get("vodka").size());
+        assertFalse(data.state().online());
+        assertFalse(data.samples().rows().getFirst().gpu().isBlank());
     }
-
     @Test void rejectsEmptyAndIncompleteData() throws Exception {
         ObjectNode input=(ObjectNode)json.readTree(getClass().getResourceAsStream("/seeds/lab.json"));
         ObjectNode builds=(ObjectNode)input.get("builds");

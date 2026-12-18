@@ -53,7 +53,8 @@ final class DesktopDetails {
             "Интернет нужен для обновления каждые 30 минут. При сбое доступен сохранённый снимок."))page.block(small(s),23);
         page.label("Управление");
         page.block(small("Ctrl + 1…4 — вкладки     •     Ctrl + F — поиск     •     F5 — обновить     •     Esc — закрыть карточку"),30);
-        page.block(small("GTAPortInfo Desktop 1.1.0   /   Java 21   /   Локальная база H2"),30);
+        String version = DesktopApp.class.getPackage().getImplementationVersion();
+        page.block(small("GTAPortInfo Desktop " + (version == null ? "1.0.0" : version) + "   /   Java 21   /   Локальная база H2"),30);
         open(parent,page,"GTAPortInfo   •   Справка",660);
     }
 
