@@ -59,6 +59,55 @@ class DesktopTest {
         assertEquals(1,restored.news.size());assertTrue(restored.unread);
         assertEquals(4,restored.picked.size());assertEquals("RTX 4070",restored.gpu);
     }
+    @Test void followingIsSeparateAndSurvivesRelaunch() throws Exception {
+        for(var p:model.ranking())model.subscribe(p.id());
+        var restored=new DesktopModel(dir,model.data);
+        restored.query="no matches";
+        assertEquals(11,restored.subscriptions().size());
+        assertTrue(restored.picked.isEmpty());
+        restored.subscribe("vodka");
+        assertEquals(10,new DesktopModel(dir,model.data).subscriptions().size());
+        assertEquals(7,model.subscriptions().stream().filter(p->!model.released(p).equals("—")).count());
+    }
+    @Test void overlayClick() throws Exception {
+        DesktopStyle.loadImages();
+        SwingUtilities.invokeAndWait(()->{
+            FlatDarkLaf.setup(); DesktopStyle.theme();
+            var root=new JRootPane();
+            var view=new DesktopPanel(model,()->false);
+            root.setContentPane(view);
+            render(root,1300,860,"normal");
+            view.details(model.ranking().getFirst());
+            var overlay=(CardOverlay)root.getGlassPane();
+            render(root,1300,860,"overlay");
+            overlay.dispatchEvent(new java.awt.event.MouseEvent(overlay,java.awt.event.MouseEvent.MOUSE_CLICKED,
+                    0,0,5,5,1,false));
+            assertFalse(root.getGlassPane() instanceof CardOverlay);
+            view.followButton(model.ranking().getFirst()).doClick();
+            view.navigate(4);
+            render(root,1060,650,"subscriptions");
+            assertEquals(1,model.subscriptions().size());
+            var plus=findButton(root,"+");
+            assertEquals("Добавить в сравнение",plus.getToolTipText());
+            plus.doClick();
+            assertEquals(1,model.picked.size());
+            var minus=findButton(root,"−");
+            assertEquals("Убрать из сравнения",minus.getToolTipText());
+            minus.doClick();
+            assertTrue(model.picked.isEmpty());
+            assertEquals(1,model.subscriptions().size());
+        });
+    }
+    private static JButton findButton(Container container,String label){
+        for(var c:container.getComponents()){
+            if(c instanceof JButton button && label.equals(button.getText()))return button;
+            if(c instanceof Container child){
+                var button=findButton(child,label);
+                if(button!=null)return button;
+            }
+        }
+        return null;
+    }
     @Test void navigationAndCharts() throws Exception {
         DesktopStyle.loadImages();
         SwingUtilities.invokeAndWait(()->{
@@ -74,6 +123,7 @@ class DesktopTest {
             model.gpu="RTX 4070";
             view.navigate(2);render(view,1120,740,"pc");
             view.navigate(3);render(view,1120,740,"updates");
+            assertFalse(findButton(view,"Проверить обновления").isEnabled());
             view.navigate(0);
             var details=DesktopDetails.body(view,model.ranking().getFirst());
             render(details,746,1110,"details");
@@ -85,8 +135,9 @@ class DesktopTest {
     }
     static void render(JComponent view,int w,int h,String name){
         view.setSize(w,h); layoutTree(view);layoutTree(view);
-        var image=new BufferedImage(w,h,BufferedImage.TYPE_INT_RGB);
-        var g=image.createGraphics();view.printAll(g);g.dispose();
+        double scale=Double.parseDouble(System.getProperty("previewScale","1"));
+        var image=new BufferedImage((int)(w*scale),(int)(h*scale),BufferedImage.TYPE_INT_RGB);
+        var g=image.createGraphics();g.scale(scale,scale);view.printAll(g);g.dispose();
         assertTrue(view.getComponentCount()>1);
         if(Boolean.getBoolean("preview"))try{
             ImageIO.write(image,"png",new File("target/"+name+".png"));

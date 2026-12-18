@@ -14,6 +14,7 @@ import static app.gtaportinfo.Lab.*;
 final class DesktopPanel extends JPanel {
     final DesktopModel m;
     final BooleanSupplier refresh;
+    final UpdatePanel updates=new UpdatePanel(this);
     final Stack page=new Stack(23);
     final JScrollPane scroll=scroll(page);
     final JPanel head=panel(new BorderLayout());
@@ -29,7 +30,7 @@ final class DesktopPanel extends JPanel {
         this.m=model; this.refresh=refresh;
         dismiss.setRepeats(false);
         head.setOpaque(true);head.setBackground(SURFACE);
-        head.setBorder(new EmptyBorder(12,22,12,22));
+        head.setBorder(new EmptyBorder(10,18,10,9));
         add(head,BorderLayout.NORTH);add(scroll);
         var bottom=row(status,glue(),plain("Источники и методика",()->DesktopDetails.method(this)));
         bottom.setBorder(new EmptyBorder(4,25,4,18));
@@ -37,13 +38,20 @@ final class DesktopPanel extends JPanel {
         add(bottom,BorderLayout.SOUTH);
         shortcut("control F",()->{if(tab!=0)navigate(0);search.requestFocusInWindow();search.selectAll();});
         shortcut("F5",this::sync);
-        for(int i=0;i<4;i++){ int t=i; shortcut("control "+(i+1),()->navigate(t)); }
+        for(int i=0;i<5;i++){ int t=i; shortcut("control "+(i+1),()->navigate(t)); }
         build(false);
     }
 
+    @Override protected boolean isPaintingOrigin(){return true;}
+    @Override public void paint(Graphics base){
+        var g=(Graphics2D)base.create();
+        try{smooth(g);super.paint(g);}finally{g.dispose();}
+    }
     void shortcut(String key,Runnable action){
         getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(key),key);
-        getActionMap().put(key,new AbstractAction(){public void actionPerformed(ActionEvent e){action.run();}});
+        getActionMap().put(key,new AbstractAction(){public void actionPerformed(ActionEvent e){
+            if(getRootPane()==null||!(getRootPane().getGlassPane() instanceof CardOverlay))action.run();
+        }});
     }
     void updated(Data data){
         if(data.state().running() && m.data.lab().at()==data.lab().at()){
@@ -75,22 +83,33 @@ final class DesktopPanel extends JPanel {
     void nav(){
         head.removeAll();
         JLabel icon=new JLabel(new ImageIcon(logo.getScaledInstance(39,33,Image.SCALE_SMOOTH)));
-        var brand=row(icon,space(9),text("GTAPort",21,true,FG),text("Info",21,true,PINK));
+        var name=row(space(9),text("GTAPort",21,true,FG),text("Info",21,true,PINK));
+        var brand=row(icon,name);
         var bar=row(brand,glue());
+        bar.addComponentListener(new ComponentAdapter(){
+            @Override public void componentResized(ComponentEvent e){name.setVisible(bar.getWidth()>=958);}
+        });
         String[] tabs={"Рейтинг","Сравнение"+(m.picked.isEmpty()?"":"  ·  "+m.picked.size()),"Мой ПК",
-                m.unread?"●  Обновления":"Обновления"};
+                m.unread?"● Обновления":"Обновления","Подписки"+(m.follows.isEmpty()?"":" · "+m.follows.size())};
         for(int i=0;i<tabs.length;i++){
             int t=i;
             var b=selected(tabs[i],tab==i,()->navigate(t));
             b.setToolTipText("Ctrl + "+(i+1));
             if(tab!=i)b.putClientProperty("JButton.buttonType","toolBarButton");
             if(i==3&&m.unread)b.setForeground(PINK);
-            bar.add(b);bar.add(space(5));
+            b.setMargin(new Insets(6,7,6,7));
+            bar.add(b);bar.add(space(2));
         }
         var check=btn("Обновить   F5",this::sync);
-        bar.add(glue());bar.add(check);
+        bar.add(glue());
+        bar.add(WindowFrame.control(0,"Свернуть",()->window().setState(Frame.ICONIFIED)));
+        bar.add(WindowFrame.control(1,"Развернуть или восстановить",()->WindowFrame.maximize(window())));
+        bar.add(space(8));bar.add(check);bar.add(space(6));
+        bar.add(WindowFrame.control(2,"Закрыть приложение",()->window().dispatchEvent(
+                new WindowEvent(window(),WindowEvent.WINDOW_CLOSING))));
         head.add(bar);head.revalidate();head.repaint();
     }
+    JFrame window(){return (JFrame)SwingUtilities.getWindowAncestor(this);}
     void navigate(int index){
         tab=index;
         if(tab==3){m.unread=false;m.save();}
@@ -103,6 +122,7 @@ final class DesktopPanel extends JPanel {
             case 1->compare();
             case 2->computer();
             case 3->alerts();
+            case 4->subscriptions();
             default->ranking();
         }
         page.revalidate();page.repaint();
@@ -145,12 +165,17 @@ final class DesktopPanel extends JPanel {
 
     void renderList(){
         while(page.getComponentCount()>tableIndex) page.remove(tableIndex);
-        var ports=m.ranking();
-        int[] widths={42,-4,100,77,-2,82,100,76,90,52};
-        Component[] columns={center(small("#"),24,22),small("Порт  /  Версия"),null,null,null,null,null,null,
-                small("  GitHub"),small("  ±")};
+        boolean following=tab==4;
+        var ports=following?m.subscriptions():m.ranking();
+        IntFunction<int[]> widths=w->new int[]{36,-4,101,86,64,-2,w>=945?78:0,w>=1040?105:0,w>=1120?84:0,
+                w>=875?88:0,116,94};
+        var comparison=small("Сравнение");
+        comparison.setHorizontalAlignment(SwingConstants.CENTER);
+        Component[] columns={center(small("#"),24,22),small("Порт  /  Версия"),small("Дата релиза"),null,null,null,null,null,null,
+                small("  GitHub"),small("  Подписка"),comparison};
         for(int i=0;i<6;i++){
             int k=i;
+            if(following){columns[i+3]=small(SORTS[i]);continue;}
             var b=plain(SORTS[i]+(m.sort==i?m.descending?" ↓":" ↑":""),()->{
                 m.descending=m.sort==k?!m.descending:k!=4;
                 m.sort=k;renderList();
@@ -158,37 +183,65 @@ final class DesktopPanel extends JPanel {
             if(m.sort==k)b.setForeground(PINK);
             b.setMargin(new Insets(2,0,2,0));
             b.setHorizontalAlignment(i==0?SwingConstants.CENTER:SwingConstants.LEFT);
-            columns[i+2]=b;
+            columns[i+3]=b;
         }
         page.block(cells(HEADER,widths,columns),41);
-        int count=m.all||!m.query.isBlank()||m.vram+m.minFps>0?ports.size():Math.min(10,ports.size());
+        int count=following||m.all||!m.query.isBlank()||m.vram+m.minFps>0?ports.size():Math.min(10,ports.size());
         for(int i=0;i<count;i++){
             Port p=ports.get(i);
             var color=switch(i){case 0->GOLD;case 1->c(0xd2d8ea);case 2->c(0xf99e71);default->MUTED;};
             Component rank=i<3?badge(""+(i+1),color):text(""+(i+1),14,true,MUTED);
             var rankBox=center((JComponent)rank,26,26);
-            var add=selected(m.picked.contains(p.id())?"−":"+",m.picked.contains(p.id()),()->toggle(p));
+            boolean picked=m.picked.contains(p.id());
+            var add=selected(picked?"−":"+",picked,()->toggle(p));
             add.setFont(font(18,true));
-            add.setMargin(new Insets(1,3,1,3));
-            add.setToolTipText(m.picked.contains(p.id())?"Убрать из сравнения":"Добавить к сравнению");
+            add.setMargin(new Insets(0,0,0,0));
+            add.setToolTipText(picked?"Убрать из сравнения":"Добавить в сравнение");
+            add.getAccessibleContext().setAccessibleName(add.getToolTipText()+" · "+p.name());
             var gh=github(p);
-            JComponent rate=ALL.equals(m.vendor)?text(num(m.fps(p)),16,true,MINT):
+            JComponent rate=following||ALL.equals(m.vendor)?text(num(p.fps()),16,true,MINT):
                     two(num(m.fps(p)),p.vendors().get(m.vendor).reports()+" отч.",MINT);
-            var item=cells(SURFACE,widths,rankBox,portName(p,m.label(p)),
+            var item=cells(SURFACE,widths,rankBox,portName(p,m.label(p)),small(m.released(p)),
                     center(badge(num(p.score())+"%",PINK),76,29),rate,graph(p.graphics()),
                     text(percent(p.works()),14,true,FG),text(crashes(p),14,true,FG),
-                    text(""+p.testers(),14,true,FG),gh,add);
+                    text(""+p.testers(),14,true,FG),gh,followButton(p),center(add,44,33));
             interactive(item,p);
             page.block(item,62);
         }
-        if(count==0) page.block(row(glue(),small("Нет портов по заданным условиям"),glue()),72);
-        if(ports.size()>10&&m.query.isBlank()&&m.vram+m.minFps==0){
+        if(count==0&&!following) page.block(row(glue(),small("Нет портов по заданным условиям"),glue()),72);
+        if(!following&&ports.size()>10&&m.query.isBlank()&&m.vram+m.minFps==0){
             page.gap(10);
             page.block(row(glue(),btn(m.all?"Вернуться к топ-10":"Все порты  ·  "+ports.size(),()->{
                 m.all=!m.all;build(true);
             }),glue()),40);
         }
         page.revalidate();page.repaint();
+    }
+    JButton followButton(Port p){
+        boolean on=m.follows.contains(p.id());
+        var b=selected(on?"Отписаться":"Подписаться",on,()->{});
+        b.setMargin(new Insets(4,5,4,5));
+        b.addActionListener(e->{
+            m.subscribe(p.id());
+            b.setText(m.follows.contains(p.id())?"Отписаться":"Подписаться");
+            if(tab==0){nav();renderList();}else build(true);
+        });
+        return b;
+    }
+    void subscriptions(){
+        page.block(title("Подписки"),42);
+        if(m.follows.isEmpty()){
+            page.block(small("Нажмите «Подписаться» в рейтинге или карточке порта. Выбранные проекты появятся здесь."),54);
+            page.block(row(primary("Перейти к рейтингу",()->navigate(0)),glue()),44);
+            return;
+        }
+        page.block(small("Здесь собраны ваши порты. Фильтры общего рейтинга на этот список не влияют."),38);
+        tableIndex=page.getComponentCount();
+        renderList();
+        for(String id:m.follows)if(m.data.lab().ports().stream().noneMatch(p->p.id().equals(id))){
+            page.block(cells(SURFACE,new int[]{-2,-3,130},text(m.prefs.getProperty("follow.name."+id,id),14,true,FG),
+                    small("Сейчас нет в рейтинге Lab"),btn("Отписаться",()->{m.subscribe(id);build(true);})),56);
+        }
     }
     void interactive(JPanel item,Port p) {
         item.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -254,6 +307,7 @@ final class DesktopPanel extends JPanel {
         if(m.picked.isEmpty()){page.block(small("Выберите порты выше, чтобы сравнить характеристики."),45);return;}
         compareRow("Показатель",p->plain(p.name(),()->details(p)),true);
         compareLine("Версия",m::label);
+        compareLine("Дата релиза",m::released);
         compareLine("Рейтинг Lab",p->num(p.score())+"%");
         compareLine("FPS Lab",p->num(p.fps()));
         for(String v:List.of("AMD","NVIDIA","Intel"))
@@ -300,11 +354,11 @@ final class DesktopPanel extends JPanel {
             page.block(small(m.gpu.isEmpty()?"Выберите видеокарту. Остальные параметры можно оставить без ограничений.":"Совпадений нет. Попробуйте убрать ограничения по памяти или процессору."),46);
             return;
         }
-        int[] cols={-3,-1,-1,-1,-2,94};
-        page.block(cells(HEADER,cols,small("Порт / Версия"),small("FPS"),small("1% low"),small("Замеры"),small("Графика Lab"),small("   GitHub")),42);
+        int[] cols={-3,113,-1,-1,-1,-2,94};
+        page.block(cells(HEADER,cols,small("Порт / Версия"),small("Дата релиза"),small("FPS"),small("1% low"),small("Замеры"),small("Графика Lab"),small("   GitHub")),42);
         for(Result r:list){
             Port p=r.port();
-            var item=cells(SURFACE,cols,portName(p,m.label(p)),text(num(r.fps()),16,true,MINT),
+            var item=cells(SURFACE,cols,portName(p,m.label(p)),small(m.released(p)),text(num(r.fps()),16,true,MINT),
                     two(num(r.low()),r.lows()+" отч.",FG),text(""+r.count(),14,true,r.count()<5?GOLD:FG),
                     graph(p.graphics()),github(p));
             interactive(item,p);page.block(item,64);
@@ -318,15 +372,18 @@ final class DesktopPanel extends JPanel {
 
     void alerts(){
         page.block(title("Обновления"),38);
+        updates.showOn(page);
+        page.label("Порты");
         page.block(small("Смена версий отслеживается автоматически во время работы приложения. Проверка каждые 30 минут."),40);
         page.label("Новые версии");
         if(m.news.isEmpty())page.block(small("После первой проверки изменений пока нет."),35);
         for(String entry:m.news)page.block(cells(SURFACE,new int[]{-1},text(entry,14,true,MINT)),44);
         page.label("Последняя проверка GitHub");
-        int[] widths={-2,-3,-2,90};
+        int[] widths={-2,-3,-2,-2,90};
+        page.block(cells(HEADER,widths,small("Порт"),small("Версия"),small("Дата релиза"),small("Проверено"),small("GitHub")),38);
         for(Port p:m.data.lab().ports()){
             var v=m.data.version(p);
-            page.block(cells(SURFACE,widths,text(p.name(),14,true,FG),small(m.label(p)),
+            page.block(cells(SURFACE,widths,text(p.name(),14,true,FG),small(m.label(p)),small(m.released(p)),
                     small(v==null?"—":time(v.checked()*1000)),github(p)),43);
         }
     }

@@ -23,15 +23,7 @@ final class DesktopDetails {
         }
     }
     static void open(DesktopPanel parent,Stack body,String title,int height){
-        JDialog dialog=new JDialog(SwingUtilities.getWindowAncestor(parent),title,Dialog.ModalityType.APPLICATION_MODAL);
-        dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
-        dialog.setIconImage(logo);
-        body.block(row(glue(),btn("Закрыть",dialog::dispose)),50);
-        dialog.setContentPane(scroll(body));
-        dialog.getRootPane().registerKeyboardAction(e->dialog.dispose(),KeyStroke.getKeyStroke("ESCAPE"),JComponent.WHEN_IN_FOCUSED_WINDOW);
-        dialog.setSize(Math.min(794,parent.getWidth()-30),Math.min(height,parent.getHeight()-18));
-        dialog.setLocationRelativeTo(parent);
-        dialog.setVisible(true);
+        new CardOverlay(parent,body,height).getAccessibleContext().setAccessibleName(title);
     }
     static void method(DesktopPanel parent){
         Stack page=new Stack(24);
@@ -52,9 +44,8 @@ final class DesktopDetails {
             "Сборщик ищет релиз на GitHub, затем тег или коммит. Замеры могут охватывать разные версии.",
             "Интернет нужен для обновления каждые 30 минут. При сбое доступен сохранённый снимок."))page.block(small(s),23);
         page.label("Управление");
-        page.block(small("Ctrl + 1…4 — вкладки     •     Ctrl + F — поиск     •     F5 — обновить     •     Esc — закрыть карточку"),30);
-        String version = DesktopApp.class.getPackage().getImplementationVersion();
-        page.block(small("GTAPortInfo Desktop " + (version == null ? "1.0.0" : version) + "   /   Java 21   /   Локальная база H2"),30);
+        page.block(small("Ctrl + 1…5 — вкладки     •     Ctrl + F — поиск     •     F5 — обновить     •     Esc — закрыть карточку"),30);
+        page.block(small("GTAPortInfo " + AppUpdates.CURRENT + "   /   Java 21   /   Локальная база H2"),30);
         open(parent,page,"GTAPortInfo   •   Справка",660);
     }
 
@@ -65,23 +56,23 @@ final class DesktopDetails {
 
     static Stack body(DesktopPanel parent,Port p){
         DesktopModel m=parent.m;
-        Stack page=new Stack(24);
-        var toggle=selected(m.picked.contains(p.id())?"Убрать из сравнения":"Добавить к сравнению",
+        Stack page=new Stack(18);
+        var toggle=selected(m.picked.contains(p.id())?"Убрать из сравнения":"Добавить в сравнение",
                 m.picked.contains(p.id()),()->{});
         toggle.addActionListener(e->{
             if(!m.picked.contains(p.id()) && m.picked.size()>=4){
                 JOptionPane.showMessageDialog(toggle,"Уже выбрано четыре порта. Уберите один из сравнения.");return;
             }
             parent.toggle(p);
-            toggle.setText(m.picked.contains(p.id())?"Убрать из сравнения":"Добавить к сравнению");
+            toggle.setText(m.picked.contains(p.id())?"Убрать из сравнения":"Добавить в сравнение");
         });
-        page.block(row(title(p.name()),glue(),toggle,space(12),parent.github(p)),43);
+        page.block(row(title(p.name()),glue(),parent.followButton(p),space(8),toggle,space(10),parent.github(p)),43);
         Version v=m.data.version(p);
         if(v!=null&&v.link()!=null){
             page.block(row(plain(m.label(p)+"  ↗",()->browse(parent,v.link())),space(12),
-                    small("GitHub проверен "+time(v.checked()*1000)),glue()),36);
+                    small("Дата релиза   "+m.released(p)),space(18),small("Проверка   "+time(v.checked()*1000)),glue()),36);
         }else page.block(small(v!=null&&"blocked".equals(v.kind())?"GitHub закрыл доступ к репозиторию.":"Актуальный релиз GitHub недоступен."),34);
-        page.block(small("Статистика по проекту от "+time(m.data.lab().at())+". Точные версии в отчётах не указаны."),28);
+        page.block(small("Замеры от "+time(m.data.lab().at())+" по всему проекту. Точные версии в отчётах не указаны."),28);
         page.gap(10);
         var stats=panel(new GridLayout(3,3,7,7));
         stats.add(stat("Оценка Lab",num(p.score())+"%",PINK));

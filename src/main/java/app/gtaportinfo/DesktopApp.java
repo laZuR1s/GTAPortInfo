@@ -27,6 +27,7 @@ public class DesktopApp {
             Path home=app==null?Path.of(".").toAbsolutePath():Path.of(app).getParent();
             Path dir=Path.of(System.getProperty("desktop.data",home.resolve("data").toString())).toAbsolutePath().normalize();
             Files.createDirectories(dir);
+            if(UpdateLauncher.launch(dir,args,false))return;
             System.setProperty("desktop.directory",dir.toString().replace('\\','/'));
             var context=new SpringApplicationBuilder(DesktopApp.class).web(WebApplicationType.NONE)
                     .headless(false).run(args);
@@ -39,19 +40,19 @@ public class DesktopApp {
                 try {
                     FlatDarkLaf.setup();
                     DesktopStyle.theme();
-                    launch(context,model,store,collector,mapper);
+                    launch(context,model,store,collector,mapper,dir,args);
                 }catch(Throwable e){fail(e);}
             });
         } catch(Throwable e){fail(e);}
     }
 
     static void launch(ConfigurableApplicationContext context,DesktopModel model,Store store,
-                       Collector collector,ObjectMapper mapper) {
+                       Collector collector,ObjectMapper mapper,Path dir,String[] args) {
         JFrame frame=new JFrame("GTAPortInfo   •   Мониторинг портов GTA VI");
         frame.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         frame.setIconImage(DesktopStyle.logo);
         DesktopPanel panel=new DesktopPanel(model,collector::start);
-        frame.setContentPane(panel);
+        new WindowFrame(frame,panel);
         Rectangle screen=GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
         frame.setMinimumSize(new Dimension(Math.min(980,screen.width),Math.min(610,screen.height)));
         frame.setSize(Math.min(1320,screen.width),Math.min(910,screen.height));
@@ -75,10 +76,14 @@ public class DesktopApp {
                 tick.stop();
                 frame.dispose();
                 context.close();
+                if(panel.updates.restart && !UpdateLauncher.launch(dir,args,true)){
+                    JOptionPane.showMessageDialog(null,"Не удалось перезапустить GTAPortInfo. Откройте приложение через ярлык.");
+                }
                 System.exit(0);
             }
         });
         frame.setVisible(true);
+        UpdateLauncher.confirm();
         tick.start();
     }
     static void fail(Throwable ex){

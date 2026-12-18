@@ -32,6 +32,7 @@ final class DesktopModel {
 
     record Result(Port port, int count, double fps, Double low, int lows) {}
     final LinkedHashSet<String> picked = new LinkedHashSet<>();
+    final LinkedHashSet<String> follows = new LinkedHashSet<>();
     final List<String> news = new ArrayList<>();
     final Properties prefs = new Properties();
     private final Path file;
@@ -47,6 +48,7 @@ final class DesktopModel {
         gpu=prefs.getProperty("gpu","");
         cpu=prefs.getProperty("cpu",ANY_CPU);
         ram=prefs.getProperty("ram",ANY_RAM);
+        for(String id:prefs.getProperty("follows","").split(",")) if(Lab.ID.matcher(id).matches()) follows.add(id);
         for(String id:prefs.getProperty("compare","").split(",")) if(!id.isBlank() && picked.size()<4) picked.add(id);
         for(int i=0;i<40;i++) if(prefs.containsKey("alert."+i)) news.add(prefs.getProperty("alert."+i));
         unread=Boolean.parseBoolean(prefs.getProperty("unread","false"));
@@ -57,6 +59,7 @@ final class DesktopModel {
         data=next;
         picked.removeIf(id->data.lab.ports().stream().noneMatch(p->p.id().equals(id)));
         for(Port p:data.lab.ports()){
+            if(follows.contains(p.id()))prefs.setProperty("follow.name."+p.id(),p.name());
             var v=data.version(p);
             if(v==null || v.version()==null) continue;
             String last=prefs.getProperty("repo."+v.repo());
@@ -77,6 +80,7 @@ final class DesktopModel {
         prefs.setProperty("cpu",cpu);
         prefs.setProperty("ram",ram);
         prefs.setProperty("compare",String.join(",",picked));
+        prefs.setProperty("follows",String.join(",",follows));
         prefs.setProperty("unread",Boolean.toString(unread));
         for(int i=0;i<news.size();i++)prefs.setProperty("alert."+i,news.get(i));
         try {
@@ -96,6 +100,23 @@ final class DesktopModel {
               .filter(p->p.name().toLowerCase(Locale.ROOT).contains(query.strip().toLowerCase(Locale.ROOT)))
               .filter(p->fps(p)!=null && fps(p)>=minFps && (vram==0 || p.vram()<=vram))
               .sorted(Comparator.comparing(field,Comparator.nullsLast(numbers))).toList();
+    }
+    void subscribe(String id) {
+        if(!follows.remove(id)){
+            follows.add(id);
+            data.lab.ports().stream().filter(p->p.id().equals(id)).findFirst()
+                    .ifPresent(p->prefs.setProperty("follow.name."+id,p.name()));
+        }else prefs.remove("follow.name."+id);
+        save();
+    }
+    List<Port> subscriptions(){
+        return data.lab.ports().stream().filter(p->follows.contains(p.id())).toList();
+    }
+    String released(Port p){
+        Version v=data.version(p);
+        if(v==null||v.published()==null||!"release".equals(v.kind()))return "—";
+        return Instant.ofEpochSecond(v.published()).atZone(ZoneId.systemDefault())
+                .format(DateTimeFormatter.ofPattern("dd.MM.yyyy"));
     }
     Double fps(Port p) {
         if(ALL.equals(vendor))return p.fps();

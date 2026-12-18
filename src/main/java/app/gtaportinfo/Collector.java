@@ -124,7 +124,12 @@ class Collector {
                     };
                     String url = "https://github.com/" + repo + path +
                             java.net.URLEncoder.encode(v, java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20");
-                    return new Version(repo, kind.equals("commit") ? v.substring(0, Math.min(8,v.length())) : v, kind, url, now);
+                    Long published = null;
+                    if (kind.equals("release") && data.path("published_at").isTextual()) {
+                        try { published = Instant.parse(data.path("published_at").asText()).getEpochSecond(); }
+                        catch (DateTimeException ignored) { /* No reliable date. */ }
+                    }
+                    return new Version(repo, kind.equals("commit") ? v.substring(0, Math.min(8,v.length())) : v, kind, url, now,published);
                 } catch (Status s) {
                     if (s.code != 404) throw s;
                 }

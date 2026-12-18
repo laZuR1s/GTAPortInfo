@@ -32,7 +32,13 @@ class Store {
         var existing = versions();
         for (var item : seed("versions")) {
             Version v = json.treeToValue(item, Version.class);
-            if (!existing.containsKey(v.repo())) save(v);
+            var old=existing.get(v.repo());
+            if (old==null) save(v);
+            else if (old.published()==null && v.published()!=null && "release".equals(old.kind())
+                    && Objects.equals(old.version(),v.version())) {
+                var dated=new Version(old.repo(),old.version(),old.kind(),old.link(),old.checked(),v.published());
+                db.update("update github_version set payload=? where repo=?",encode(dated),old.repo());
+            }
         }
     }
 

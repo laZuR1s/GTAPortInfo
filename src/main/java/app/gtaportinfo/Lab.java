@@ -16,7 +16,11 @@ final class Lab {
                 int evidence, Double works, Double crashes, Map<String, Double> features,
                 Map<String, Split> vendors, Map<String, Split> systems, List<Double> range) {}
     record Snapshot(long at, int testers, int reports, List<Port> ports) {}
-    record Version(String repo, String version, String kind, String link, long checked) {}
+    record Version(String repo, String version, String kind, String link, long checked, Long published) {
+        Version(String repo, String version, String kind, String link, long checked) {
+            this(repo,version,kind,link,checked,null);
+        }
+    }
     record Point(long at, double fps, double score, String release) {}
     record Sample(String id, String gpu, String cpu, int ram, double fps, Double low) {}
     record Hardware(long at, int days, List<Sample> rows) {}

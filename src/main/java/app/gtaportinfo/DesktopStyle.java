@@ -24,6 +24,7 @@ final class DesktopStyle {
     static Color c(int n){return new Color(n);}
     static Font font(int size,boolean bold){return new Font("Segoe UI",bold?Font.BOLD:Font.PLAIN,size);}
     static void theme(){
+        UIManager.getLookAndFeelDefaults().put(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         UIManager.put(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         UIManager.put("defaultFont",font(14,false));
         UIManager.put("Panel.background",BG);
@@ -52,6 +53,7 @@ final class DesktopStyle {
     static void smooth(Graphics2D g){
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS,RenderingHints.VALUE_FRACTIONALMETRICS_ON);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR);
     }
     static JPanel panel(LayoutManager l){
@@ -79,12 +81,12 @@ final class DesktopStyle {
         return l;
     }
     static JLabel title(String s){return text(s,22,true,FG);}
-    static JLabel small(String s){return text(s,13,false,MUTED);}
+    static JLabel small(String s){return text(s,14,false,MUTED);}
     static JButton btn(String label,Runnable action){
         JButton b=new JButton();
         b.putClientProperty("html.disable",true);
         b.setText(label);
-        b.setFont(font(13,true));
+        b.setFont(font(14,true));
         b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         b.setMargin(new Insets(6,12,6,12));
         b.addActionListener(e->action.run());
@@ -175,13 +177,19 @@ final class DesktopStyle {
     }
     // Positive column sizes are desktop pixels, negative sizes are shares of free space.
     static JPanel cells(Color fill,int[] widths,Component...components){
+        return cells(fill, ignored->widths,components);
+    }
+    static JPanel cells(Color fill,java.util.function.IntFunction<int[]> columns,Component...components){
         JPanel p=new JPanel(null){
             public void doLayout(){
+                int[] widths=columns.apply(getWidth());
                 int space=getWidth()-22,weight=0,x=11;
                 for(int w:widths)if(w>0)space-=w;else weight-=w;
                 for(int i=0;i<widths.length;i++){
                     int w=widths[i]>0?widths[i]:Math.max(1,-widths[i]*space/weight);
                     Component cell=getComponent(i);
+                    cell.setVisible(widths[i]!=0);
+                    if(widths[i]==0)continue;
                     int h=cell instanceof AbstractButton?Math.min(33,getHeight()-4):getHeight()-2;
                     cell.setBounds(x+4,(getHeight()-h)/2,Math.max(1,w-8),h);
                     x+=w;
@@ -195,7 +203,7 @@ final class DesktopStyle {
     }
     static JPanel two(String top,String bottom,Color color){
         JPanel p=panel(new GridLayout(2,1));
-        JLabel a=text(top,14,true,color),b=text(bottom,12,false,MUTED);
+        JLabel a=text(top,15,true,color),b=text(bottom,13,false,MUTED);
         a.setVerticalAlignment(SwingConstants.BOTTOM);b.setVerticalAlignment(SwingConstants.TOP);
         p.add(a);p.add(b);
         return p;
@@ -235,7 +243,13 @@ final class DesktopStyle {
         String tag=p.name().replaceAll("[^0-9A-Za-z]","");
         if(tag.isBlank())tag="VI";
         tag=tag.substring(0,Math.min(2,tag.length())).toUpperCase(java.util.Locale.ROOT);
-        var box=panel(new BorderLayout(10,0));
+        var box=new JPanel(new BorderLayout(9,0)){
+            public void doLayout(){
+                getComponent(0).setVisible(getWidth()>=182);
+                super.doLayout();
+            }
+        };
+        box.setOpaque(false);
         box.add(center(badge(tag,colors[Math.floorMod(p.id().hashCode(),colors.length)]),36,36),BorderLayout.WEST);
         box.add(two(p.name(),version,FG));return box;
     }
