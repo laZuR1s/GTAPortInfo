@@ -21,6 +21,17 @@ class AppUpdatesTest {
         assertFalse(newer("2.0.0-rc","1.0.1"));
         assertFalse(newer("../2.0.0","1.0.1"));
     }
+    @Test void publicRequestsNeedNoCredentials()throws Exception {
+        var build=new Release("1.2.3",17,800,"a".repeat(64));
+        assertEquals(URI.create("https://github.com/laZuR1s/GTAPortInfo/releases/download/v1.2.3/gtaportinfo-1.2.3.jar"),
+                build.downloadUri());
+        for(boolean binary:new boolean[]{false,true}){
+            var r=request(binary?build.downloadUri():URI.create("https://api.github.com/"),binary);
+            assertTrue(r.headers().firstValue("Authorization").isEmpty());
+            assertTrue(r.headers().firstValue("Cookie").isEmpty());
+        }
+        assertThrows(IllegalArgumentException.class,()->new Release("../1.2.3",17,800,"a".repeat(64)));
+    }
     @Test void onlyVerifiedGithubAssets()throws Exception {
         var json=new ObjectMapper().createObjectNode().put("tag_name","v1.0.10");
         var asset=json.putArray("assets").addObject().put("name","gtaportinfo-1.0.10.jar")

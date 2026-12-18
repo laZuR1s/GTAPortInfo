@@ -16,11 +16,12 @@ import static java.nio.file.StandardCopyOption.*;
 // Only this application's stable releases may supply executable updates.
 final class AppUpdates {
     static final String CURRENT=Objects.requireNonNullElse(DesktopApp.class.getPackage().getImplementationVersion(),"1.0.1");
-    private static final URI API=URI.create("https://api.github.com/repos/laZuR1s/GTAPortInfo/releases/");
+    private static final URI LATEST=URI.create("https://api.github.com/repos/laZuR1s/GTAPortInfo/releases/latest");
+    private static final URI DOWNLOADS=URI.create("https://github.com/laZuR1s/GTAPortInfo/releases/download/");
     private static final Pattern VERSION=Pattern.compile("(0|[1-9][0-9]{0,7})(\\.(0|[1-9][0-9]{0,7})){2}");
     private static final long MAX_SIZE=100L*1024*1024;
     private static final ObjectMapper JSON=new ObjectMapper();
-    static final class AccessDenied extends IOException {}
+    static final class RateLimited extends IOException {}
     static final class InvalidPackage extends IOException {}
 
     record Release(String version,long id,long size,String sha256) {
@@ -29,6 +30,7 @@ final class AppUpdates {
                     !sha256.matches("[0-9a-f]{64}"))throw new IllegalArgumentException();
         }
         String filename(){return "gtaportinfo-"+version+".jar";}
+        URI downloadUri(){return DOWNLOADS.resolve("v"+version+"/"+filename());}
     }
     static boolean newer(String next,String installed){
         if(!VERSION.matcher(next).matches() || !VERSION.matcher(installed).matches())return false;
@@ -59,21 +61,22 @@ final class AppUpdates {
         return HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15))
                 .followRedirects(HttpClient.Redirect.NEVER).build();
     }
-    private static HttpRequest request(URI uri,String token,boolean binary){
-        var r=HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(binary?180:25))
+    static HttpRequest request(URI uri,boolean binary){
+        return HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(binary?180:25))
                 .header("User-Agent","GTAPortInfo/"+CURRENT)
-                .header("Accept",binary?"application/octet-stream":"application/vnd.github+json");
-        if(!token.isBlank() && uri.toString().startsWith(API.toString()))r.header("Authorization","Bearer "+token);
-        return r.GET().build();
+                .header("Accept",binary?"application/octet-stream":"application/vnd.github+json")
+                .GET().build();
     }
-    private static void checkStatus(int status)throws IOException {
-        if(status==401||status==403||status==404)throw new AccessDenied();
-        if(status!=200)throw new IOException("HTTP "+status);
+    private static void checkStatus(HttpResponse<?> response)throws IOException {
+        int code=response.statusCode();
+        if(code==429 || (code==403 && response.headers().firstValue("X-RateLimit-Remaining").orElse("").equals("0")))
+            throw new RateLimited();
+        if(code!=200)throw new IOException("HTTP "+code);
     }
-    static Release latest(String token,String installed)throws IOException,InterruptedException {
+    static Release latest(String installed)throws IOException,InterruptedException {
         try(var client=client()){
-            var response=client.send(request(API.resolve("latest"),token,false),HttpResponse.BodyHandlers.ofByteArray());
-            checkStatus(response.statusCode());
+            var response=client.send(request(LATEST,false),HttpResponse.BodyHandlers.ofByteArray());
+            checkStatus(response);
             return parse(JSON.readTree(response.body()),installed);
         }
     }
@@ -82,12 +85,12 @@ final class AppUpdates {
                 uri.getHost()!=null && Set.of("release-assets.githubusercontent.com","objects.githubusercontent.com",
                 "github-production-release-asset-2e65be.s3.amazonaws.com").contains(uri.getHost());
     }
-    static void download(Path dir,Release release,String token)throws IOException,InterruptedException {
+    static void download(Path dir,Release release)throws IOException,InterruptedException {
         if(!newer(release.version(),CURRENT))throw new InvalidPackage();
         Files.createDirectories(dir);
         Path part=Files.createTempFile(dir,"download-",".part");
         try(var client=client()){
-            var request=request(API.resolve("assets/"+release.id()),token,true);
+            var request=request(release.downloadUri(),true);
             HttpResponse.BodyHandler<Path> save=info->{
                 if(info.statusCode()!=200 || info.headers().firstValueAsLong("Content-Length").orElse(-1)!=release.size())
                     return HttpResponse.BodySubscribers.replacing(null);
@@ -97,10 +100,9 @@ final class AppUpdates {
             if(response.statusCode()==302 || response.statusCode()==307){
                 URI location=URI.create(response.headers().firstValue("Location").orElseThrow(InvalidPackage::new));
                 if(!trusted(location))throw new InvalidPackage();
-                // Signed asset URLs are self-contained. Never forward the repository token.
-                response=client.send(request(location,"",true),save);
+                response=client.send(request(location,true),save);
             }
-            checkStatus(response.statusCode());
+            checkStatus(response);
             stage(dir,part,release);
         }finally{Files.deleteIfExists(part);}
     }

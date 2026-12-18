@@ -85,6 +85,7 @@ public class DesktopApp {
         frame.setVisible(true);
         UpdateLauncher.confirm();
         tick.start();
+        panel.updates.check();
     }
     static void fail(Throwable ex){
         ex.printStackTrace();

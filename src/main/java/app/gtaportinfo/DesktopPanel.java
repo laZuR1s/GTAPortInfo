@@ -89,14 +89,15 @@ final class DesktopPanel extends JPanel {
         bar.addComponentListener(new ComponentAdapter(){
             @Override public void componentResized(ComponentEvent e){name.setVisible(bar.getWidth()>=958);}
         });
+        boolean news=m.unread||updates.available();
         String[] tabs={"Рейтинг","Сравнение"+(m.picked.isEmpty()?"":"  ·  "+m.picked.size()),"Мой ПК",
-                m.unread?"● Обновления":"Обновления","Подписки"+(m.follows.isEmpty()?"":" · "+m.follows.size())};
+                news?"● Обновления":"Обновления","Подписки"+(m.follows.isEmpty()?"":" · "+m.follows.size())};
         for(int i=0;i<tabs.length;i++){
             int t=i;
             var b=selected(tabs[i],tab==i,()->navigate(t));
             b.setToolTipText("Ctrl + "+(i+1));
             if(tab!=i)b.putClientProperty("JButton.buttonType","toolBarButton");
-            if(i==3&&m.unread)b.setForeground(PINK);
+            if(i==3&&news)b.setForeground(PINK);
             b.setMargin(new Insets(6,7,6,7));
             bar.add(b);bar.add(space(2));
         }

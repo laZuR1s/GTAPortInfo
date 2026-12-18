@@ -108,6 +108,27 @@ class DesktopTest {
         }
         return null;
     }
+    @Test void updateIsOfferedWithoutInterruptingWork() throws Exception {
+        DesktopStyle.loadImages();
+        SwingUtilities.invokeAndWait(()->{
+            FlatDarkLaf.setup(); DesktopStyle.theme();
+            var view=new DesktopPanel(model,()->false);
+            view.updates.check();
+            assertFalse(view.updates.available());
+            var d=model.data;
+            model.data=new Data(d.lab(),d.samples(),d.versions(),d.history(),
+                    new Collector.State(true,false,0,"ok","ok","ok"));
+            view.updates.offer(new AppUpdates.Release("1.0.2",45,20_700_000,"b".repeat(64)));
+            assertEquals(0,view.tab);
+            assertNotNull(findButton(view,"● Обновления"));
+            view.navigate(3);
+            render(view,966,623,"updateAvailable");
+            assertTrue(findButton(view,"Обновить до 1.0.2").isEnabled());
+            view.updates.offer(null);
+            assertTrue(findButton(view,"Проверить обновления").isEnabled());
+            assertFalse(view.updates.available());
+        });
+    }
     @Test void navigationAndCharts() throws Exception {
         DesktopStyle.loadImages();
         SwingUtilities.invokeAndWait(()->{
