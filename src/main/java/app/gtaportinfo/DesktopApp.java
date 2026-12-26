@@ -1,5 +1,7 @@
 package app.gtaportinfo;
 
+import static app.gtaportinfo.I18n.tr;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.formdev.flatlaf.FlatDarkLaf;
 import org.springframework.boot.*;
@@ -46,15 +48,16 @@ public class DesktopApp {
         } catch(Throwable e){fail(e);}
     }
 
+    static String caption(){return "GTAPortInfo   •   "+I18n.tr("Мониторинг портов GTA VI","GTA VI port monitor");}
     static void launch(ConfigurableApplicationContext context,DesktopModel model,Store store,
                        Collector collector,ObjectMapper mapper,Path dir,String[] args) {
-        JFrame frame=new JFrame("GTAPortInfo   •   Мониторинг портов GTA VI");
+        JFrame frame=new JFrame(caption());
         frame.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         frame.setIconImage(DesktopStyle.logo);
-        DesktopPanel panel=new DesktopPanel(model,collector::start);
+        DesktopPanel panel=new DesktopPanel(model,collector::start,collector);
         new WindowFrame(frame,panel);
         Rectangle screen=GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
-        frame.setMinimumSize(new Dimension(Math.min(980,screen.width),Math.min(610,screen.height)));
+        frame.setMinimumSize(new Dimension(Math.min(1020,screen.width),Math.min(610,screen.height)));
         frame.setSize(Math.min(1320,screen.width),Math.min(910,screen.height));
         frame.setLocationRelativeTo(null);
         var refresh=new AtomicBoolean();
@@ -73,11 +76,11 @@ public class DesktopApp {
         });
         frame.addWindowListener(new WindowAdapter(){
             public void windowClosing(WindowEvent e){
-                tick.stop();
+                tick.stop();panel.automatic.stop();
                 frame.dispose();
                 context.close();
                 if(panel.updates.restart && !UpdateLauncher.launch(dir,args,true)){
-                    JOptionPane.showMessageDialog(null,"Не удалось перезапустить GTAPortInfo. Откройте приложение через ярлык.");
+                    JOptionPane.showMessageDialog(null,tr("Не удалось перезапустить GTAPortInfo. Откройте приложение через ярлык.","Could not restart GTAPortInfo. Open the app from its shortcut."));
                 }
                 System.exit(0);
             }
@@ -85,15 +88,15 @@ public class DesktopApp {
         frame.setVisible(true);
         UpdateLauncher.confirm();
         tick.start();
-        panel.updates.check();
+        panel.start();
     }
     static void fail(Throwable ex){
         ex.printStackTrace();
         while(ex.getCause()!=null && ex!=ex.getCause())ex=ex.getCause();
         String msg=String.valueOf(ex.getMessage());
         if(msg.length()>300)msg=msg.substring(0,300);
-        JOptionPane.showMessageDialog(null,"Не удалось открыть GTAPortInfo. Проверьте, что приложение уже не запущено\n"
-                +"и папка доступна для записи.\n\n"+msg,"GTAPortInfo",JOptionPane.ERROR_MESSAGE);
+        JOptionPane.showMessageDialog(null,tr("Не удалось открыть GTAPortInfo. Проверьте, что приложение уже не запущено\n","Could not launch GTAPortInfo. Check whether it is already running\n")
+                +tr("и папка доступна для записи.\n\n","and ensure the folder is writable.\n\n")+msg,"GTAPortInfo",JOptionPane.ERROR_MESSAGE);
         System.exit(1);
     }
 }

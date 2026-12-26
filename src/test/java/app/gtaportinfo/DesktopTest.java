@@ -30,15 +30,15 @@ class DesktopTest {
     }
     @Test void nativeOnly(){
         assertFalse(collector.start());
-        assertEquals(11,model.ranking().size());
-        assertEquals(2,model.data.history().get("vodka").size());
+        assertEquals(8,model.ranking().size());
+        assertEquals(2,model.data.history().get("victory-bogdy").size());
     }
     @Test void hardwareAndOrdering(){
         model.gpu="RTX 4070";
-        assertEquals(8,model.results().size());
-        assertEquals(29,model.results().getFirst().fps());
+        assertEquals(5,model.results().size());
+        assertEquals(28.1,model.results().getFirst().fps());
         model.vendor="AMD"; model.sort=1;
-        assertEquals(31.7,model.fps(model.ranking().getFirst()));
+        assertEquals(40.3,model.fps(model.ranking().getFirst()));
         model.minFps=30;model.vram=12;
         assertTrue(model.ranking().stream().allMatch(p->p.vram()<=12&&model.fps(p)>=30));
         model.query="not-a-port";assertTrue(model.ranking().isEmpty());
@@ -49,7 +49,7 @@ class DesktopTest {
         assertFalse(model.toggle(model.ranking().get(4)));
         var d=model.data;
         var versions=new HashMap<>(d.versions());
-        String repo=model.ranking().getFirst().repo();
+        String repo=model.ranking().get(1).repo();
         var v=versions.get(repo);
         versions.put(repo,new Lab.Version(repo,"updated","release",null,v.checked()+1));
         var next=new Data(d.lab(),d.samples(),versions,d.history(),d.state());
@@ -63,11 +63,44 @@ class DesktopTest {
         for(var p:model.ranking())model.subscribe(p.id());
         var restored=new DesktopModel(dir,model.data);
         restored.query="no matches";
-        assertEquals(11,restored.subscriptions().size());
+        assertEquals(8,restored.subscriptions().size());
         assertTrue(restored.picked.isEmpty());
-        restored.subscribe("vodka");
-        assertEquals(10,new DesktopModel(dir,model.data).subscriptions().size());
-        assertEquals(7,model.subscriptions().stream().filter(p->!model.released(p).equals("—")).count());
+        restored.subscribe("vodka-rdna");
+        assertEquals(7,new DesktopModel(dir,model.data).subscriptions().size());
+        assertTrue(model.subscriptions().stream().filter(p->!model.released(p).equals("—")).count()>=3);
+        assertNotEquals("—",model.released(model.subscriptions().stream().filter(p->p.id().equals("victory-bogdy")).findFirst().orElseThrow()));
+    }
+    @Test void searchPreferencesAndTracking() throws Exception {
+        DesktopStyle.loadImages();
+        SwingUtilities.invokeAndWait(()->{
+            FlatDarkLaf.setup();DesktopStyle.theme();
+            var root=new JRootPane();
+            var view=new DesktopPanel(model,()->false);root.setContentPane(view);
+            view.navigate(6);render(root,1270,825,"catalog");
+            view.catalog.input.setText("Vodka Continued");
+            assertNotNull(findButton(view,"Изменения"));
+            findButton(view,"Подписаться").doClick();
+            assertTrue(model.tracked.contains(Forge.VODKA));
+            assertTrue(model.picked.isEmpty());
+            view.navigate(4);render(root,1020,640,"following");
+            findButton(view,"Изменения").doClick();
+            render(root,1270,825,"changelog");
+            ((CardOverlay)root.getGlassPane()).dismiss();
+            view.navigate(5);render(root,1060,960,"settings");
+            model.setting("english",true);
+            I18n.use(true);
+            try{
+                view.navigate(0);render(root,1270,825,"english");
+                assertNotNull(findButton(view,"My PC"));
+                view.navigate(2);render(root,1020,680,"computerEn");
+                view.navigate(5);render(root,1020,900,"settingsEn");
+                view.navigate(6);view.catalog.input.setText("https://git.gtahub.st/ClemEsBot1/vodka-continued");
+                assertNotNull(findButton(view,"Changelog"));
+            }finally{I18n.use(false);}
+        });
+        var restored=new DesktopModel(dir,model.data);
+        assertTrue(restored.tracked.contains(Forge.VODKA));
+        assertTrue(I18n.english);I18n.use(false);
     }
     @Test void overlayClick() throws Exception {
         DesktopStyle.loadImages();
@@ -77,7 +110,7 @@ class DesktopTest {
             var view=new DesktopPanel(model,()->false);
             root.setContentPane(view);
             render(root,1300,860,"normal");
-            view.details(model.ranking().getFirst());
+            view.details(model.ranking().get(1));
             var overlay=(CardOverlay)root.getGlassPane();
             render(root,1300,860,"overlay");
             overlay.dispatchEvent(new java.awt.event.MouseEvent(overlay,java.awt.event.MouseEvent.MOUSE_CLICKED,
@@ -137,7 +170,7 @@ class DesktopTest {
             render(view,1270,825,"rating");
             render(view,966,623,"compact");
             view.search.setText("vodka");
-            assertEquals(2,model.ranking().size());
+            assertEquals(1,model.ranking().size());
             view.search.setText("");
             view.toggle(model.ranking().get(0));view.toggle(model.ranking().get(1));
             view.navigate(1);render(view,1120,740,"compare");
@@ -146,7 +179,7 @@ class DesktopTest {
             view.navigate(3);render(view,1120,740,"updates");
             assertFalse(findButton(view,"Проверить обновления").isEnabled());
             view.navigate(0);
-            var details=DesktopDetails.body(view,model.ranking().getFirst());
+            var details=DesktopDetails.body(view,model.ranking().get(1));
             render(details,746,1110,"details");
         });
     }

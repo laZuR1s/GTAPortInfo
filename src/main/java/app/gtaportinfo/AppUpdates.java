@@ -15,7 +15,7 @@ import static java.nio.file.StandardCopyOption.*;
 
 // Only this application's stable releases may supply executable updates.
 final class AppUpdates {
-    static final String CURRENT=Objects.requireNonNullElse(DesktopApp.class.getPackage().getImplementationVersion(),"1.0.1");
+    static final String CURRENT=Objects.requireNonNullElse(DesktopApp.class.getPackage().getImplementationVersion(),"1.1.0");
     private static final URI LATEST=URI.create("https://api.github.com/repos/laZuR1s/GTAPortInfo/releases/latest");
     private static final URI DOWNLOADS=URI.create("https://github.com/laZuR1s/GTAPortInfo/releases/download/");
     private static final Pattern VERSION=Pattern.compile("(0|[1-9][0-9]{0,7})(\\.(0|[1-9][0-9]{0,7})){2}");

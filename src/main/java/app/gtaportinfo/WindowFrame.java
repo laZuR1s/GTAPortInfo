@@ -77,6 +77,27 @@ final class WindowFrame extends MouseAdapter {
         frame.setBounds(b);
     }
 
+    static JButton tool(boolean search,boolean active,String hint,Runnable action){
+        var b=selected("",active,action);
+        b.getAccessibleContext().setAccessibleName(hint);b.setToolTipText(hint);
+        if(!active)b.putClientProperty("JButton.buttonType","toolBarButton");
+        b.setMargin(new Insets(1,1,1,1));
+        b.setIcon(new Icon(){
+            public int getIconWidth(){return 22;}
+            public int getIconHeight(){return 22;}
+            public void paintIcon(Component c,Graphics base,int x,int y){
+                var g=(Graphics2D)base.create();smooth(g);g.translate(x+11,y+11);
+                g.setColor(active?PINK:FG);g.setStroke(new BasicStroke(1.7f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+                if(search){g.drawOval(-8,-8,13,13);g.drawLine(4,4,9,9);}
+                else{g.drawOval(-7,-7,14,14);g.drawOval(-3,-3,6,6);
+                    g.setStroke(new BasicStroke(2.7f));
+                    for(int k=0;k<8;k++){g.drawLine(0,-7,0,-10);g.rotate(Math.PI/4);}}
+                g.dispose();
+            }
+        });
+        return DesktopStyle.size(b,38,36);
+    }
+
     static JButton control(int kind,String title,Runnable action){
         var b=plain("",action);
         b.setToolTipText(title);

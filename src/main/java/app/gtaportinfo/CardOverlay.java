@@ -10,7 +10,7 @@ import static app.gtaportinfo.DesktopStyle.*;
 // Only the background is rasterized. Swing paints the card and its text at monitor DPI.
 final class CardOverlay extends JPanel {
     final JRootPane root;
-    final JPanel card=panel(new BorderLayout());
+    final JPanel card=sheetPanel(new BorderLayout(),SURFACE,30);
     final Component previousGlass, previousFocus;
     final BufferedImage background;
     final int height;
@@ -22,14 +22,11 @@ final class CardOverlay extends JPanel {
         setLayout(null);setOpaque(true);
         setFocusCycleRoot(true);
         setFocusTraversalPolicy(new LayoutFocusTraversalPolicy());
-        card.setOpaque(true);
-        card.setBackground(BG);
-        card.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(c(0x464556),1,true),
-                BorderFactory.createEmptyBorder(6,6,6,6)));
-        var close=WindowFrame.control(2,"Закрыть карточку",this::dismiss);
+        card.setBorder(BorderFactory.createEmptyBorder(7,7,7,7));
+        var close=WindowFrame.control(2,I18n.tr("Закрыть карточку","Close details"),this::dismiss);
         var top=row(space(14),small("GTAPortInfo"),glue(),close);
         card.add(top,BorderLayout.NORTH);
-        body.block(row(glue(),btn("Закрыть",this::dismiss)),48);
+        body.block(row(glue(),btn(I18n.tr("Закрыть","Close"),this::dismiss)),48);
         card.add(scroll(body));add(card);
         card.addMouseListener(new MouseAdapter(){});
         addMouseListener(new MouseAdapter(){

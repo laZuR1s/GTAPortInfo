@@ -20,18 +20,18 @@ class AppTest {
 
     @Test void bootstrapAndReadLocalData() throws Exception {
         var data = DesktopModel.Data.load(store,collector,json);
-        assertEquals(11, data.lab().ports().size());
-        assertEquals("vodka", data.lab().ports().getFirst().name());
-        assertEquals(28.8, data.lab().ports().getFirst().fps());
-        assertEquals(2, data.history().get("vodka").size());
+        assertEquals(8, data.lab().ports().size());
+        assertEquals("PengVIn", data.lab().ports().getFirst().name());
+        assertEquals(36.1, data.lab().ports().getFirst().fps());
+        assertEquals(2, data.history().get("victory-bogdy").size());
         assertFalse(data.state().online());
         assertFalse(data.samples().rows().getFirst().gpu().isBlank());
     }
     @Test void rejectsEmptyAndIncompleteData() throws Exception {
         ObjectNode input=(ObjectNode)json.readTree(getClass().getResourceAsStream("/seeds/lab.json"));
         ObjectNode builds=(ObjectNode)input.get("builds");
-        builds.retain("vodka");
-        var p=(ObjectNode)builds.get("vodka");
+        builds.retain("pengvin");
+        var p=(ObjectNode)builds.get("pengvin");
         p.put("repo","attacker.com/../../../admin");
         assertNull(snapshot(input).ports().getFirst().repo());
         p.put("status","retired");

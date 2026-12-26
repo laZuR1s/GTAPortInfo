@@ -10,7 +10,7 @@ import java.util.concurrent.*;
 import java.util.zip.GZIPInputStream;
 import org.slf4j.*;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.scheduling.annotation.Scheduled;
+
 import org.springframework.stereotype.Component;
 import static app.gtaportinfo.Lab.*;
 
@@ -25,6 +25,9 @@ class Collector {
     private final ObjectMapper mapper;
     private final boolean online;
     private final String token;
+    volatile Set<Forge> enabled=Set.of(Forge.values());
+    volatile List<String> tracking=List.of();
+    volatile int interval=30;
     private volatile boolean running;
     private volatile long attempted;
     private volatile String lab = "seed", hardware = "seed", github = "seed";
@@ -40,7 +43,7 @@ class Collector {
     record State(boolean online, boolean running, long attempted, String lab, String hardware, String github) {}
     State state() { return new State(online, running, attempted, lab, hardware, github); }
 
-    @Scheduled(initialDelay=1200, fixedDelay=1800000)
+
     synchronized boolean start() {
         long now = System.currentTimeMillis();
         if (!online || running || now - attempted < 60_000) return false;
@@ -82,63 +85,52 @@ class Collector {
 
     private void checkVersions() {
         var versions = store.versions();
-        var repos = store.latest().ports().stream().map(Port::repo).filter(Lab::validRepo).distinct()
-                .sorted(Comparator.comparingLong(r -> versions.containsKey(r) ? versions.get(r).checked() : 0))
-                .limit(15).toList();
-        boolean failed = false, checked = false;
-        long now = Instant.now().getEpochSecond();
-        for (String repo : repos) {
-            var existing = versions.get(repo);
-            if (existing != null && now - existing.checked() < 1800 && !"seed".equals(github)) continue;
-            try {
-                store.save(version(repo, now));
-                checked = true;
-            } catch (Exception e) {
-                failed = true;
-                LOG.warn("GitHub {}: {}", repo, e.toString());
-                if (e instanceof Status s && (s.code == 403 || s.code == 429) ||
-                        e instanceof InterruptedException || e instanceof HttpTimeoutException) break;
+        var queue=new LinkedHashSet<>(tracking);
+        queue.add(Forge.VODKA);
+        store.latest().ports().stream().map(Port::repo).filter(r->Forge.of(r)!=null)
+            .sorted(Comparator.comparingLong(r->versions.containsKey(r)?versions.get(r).checked():0)).forEach(queue::add);
+        long now=Instant.now().getEpochSecond();
+        Set<Forge> limited=ConcurrentHashMap.newKeySet();
+        var eligible=queue.stream().filter(r->Forge.of(r)!=null && enabled.contains(Forge.of(r)))
+                .filter(r->!versions.containsKey(r)||now-versions.get(r).checked()>=interval*60||"seed".equals(github))
+                .sorted(Comparator.<String>comparingInt(r->r.equals(Forge.VODKA)?0:tracking.contains(r)?1:2)
+                        .thenComparingLong(r->versions.containsKey(r)?versions.get(r).checked():0))
+                .limit(36).toList();
+        boolean failed=false,checked=false;
+        try(var tasks=Executors.newVirtualThreadPerTaskExecutor()){
+            for(var f:enabled){
+                var group=eligible.stream().filter(k->Forge.of(k)==f).toList();
+                if(group.isEmpty())continue;
+                tasks.submit(()->{
+                    for(String key:group)try{
+                        var next=version(key,now);
+                        store.save(next);
+                    }catch(Exception ex){
+                        limited.add(f);
+                        if(ex instanceof Status s&&(s.code==403||s.code==429)||ex instanceof InterruptedException)break;
+                    }
+                });
+                checked=true;
             }
         }
-        if (failed) github = "cached";
-        else if (checked) github = "ok";
+        failed=!limited.isEmpty();
+        if(failed)github="cached";else if(checked)github="ok";
     }
 
-    Version version(String repo, long now) throws IOException, InterruptedException {
-        if (!validRepo(repo)) throw new IllegalArgumentException();
-        String base = GITHUB + repo;
-        try {
-            for (String suffix : List.of("/releases/latest", "/tags?per_page=1", "/commits?per_page=1")) {
-                try {
-                    var data = fetch(base + suffix);
-                    String v = suffix.startsWith("/releases") ? data.path("tag_name").asText("") :
-                            suffix.startsWith("/tags") ? data.path(0).path("name").asText("") :
-                            data.path(0).path("sha").asText("");
-                    if (v.isBlank() || v.length() > 255) continue;
-                    String kind = suffix.startsWith("/releases") ? "release" :
-                            suffix.startsWith("/tags") ? "tag" : "commit";
-                    String path = switch (kind) {
-                        case "release" -> "/releases/tag/";
-                        case "tag" -> "/tree/";
-                        default -> "/commit/";
-                    };
-                    String url = "https://github.com/" + repo + path +
-                            java.net.URLEncoder.encode(v, java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20");
-                    Long published = null;
-                    if (kind.equals("release") && data.path("published_at").isTextual()) {
-                        try { published = Instant.parse(data.path("published_at").asText()).getEpochSecond(); }
-                        catch (DateTimeException ignored) { /* No reliable date. */ }
-                    }
-                    return new Version(repo, kind.equals("commit") ? v.substring(0, Math.min(8,v.length())) : v, kind, url, now,published);
-                } catch (Status s) {
-                    if (s.code != 404) throw s;
-                }
-            }
-            return new Version(repo, null, "missing", null, now);
-        } catch (Status s) {
-            if (s.code == 451) return new Version(repo, null, "blocked", null, now);
-            throw s;
-        }
+    Version version(String repo,long now)throws IOException,InterruptedException{
+        return Forge.inspect(repo,now,this::fetch);
+    }
+
+    Version inspect(String key)throws IOException,InterruptedException{
+        if(!online||Forge.of(key)==null||!enabled.contains(Forge.of(key)))throw new IOException();
+        var found=version(key,Instant.now().getEpochSecond());
+        store.save(found);
+        return found;
+    }
+
+    List<String> search(Forge f,String query)throws IOException,InterruptedException{
+        if(!online||!enabled.contains(f)||query.isBlank()||query.length()>100)return List.of();
+        return f.matches(fetch(f.searchUrl(query)));
     }
 
     static class Status extends IOException {
@@ -147,8 +139,8 @@ class Collector {
     }
 
     JsonNode fetch(String url) throws IOException, InterruptedException {
-        var request = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(35))
-                .header("User-Agent", "GTAPortInfo/1.0").header("Accept", "application/json")
+        var request = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(18))
+                .header("User-Agent", "GTAPortInfo/1.1").header("Accept", "application/json")
                 .header("Accept-Encoding", "gzip");
         if (url.startsWith(GITHUB) && !token.isBlank()) request.header("Authorization", "Bearer " + token);
         var response = client.send(request.build(), HttpResponse.BodyHandlers.ofByteArray());

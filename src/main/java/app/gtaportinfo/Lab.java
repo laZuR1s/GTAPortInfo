@@ -16,7 +16,13 @@ final class Lab {
                 int evidence, Double works, Double crashes, Map<String, Double> features,
                 Map<String, Split> vendors, Map<String, Split> systems, List<Double> range) {}
     record Snapshot(long at, int testers, int reports, List<Port> ports) {}
-    record Version(String repo, String version, String kind, String link, long checked, Long published) {
+    record Change(String tag,Long at,boolean preview,String text) {}
+    record Version(String repo, String version, String kind, String link, long checked, Long published,
+                   String sha, Long commitAt, List<Change> changes) {
+        Version { changes=changes==null?List.of():List.copyOf(changes); }
+        Version(String repo,String version,String kind,String link,long checked,Long published){
+            this(repo,version,kind,link,checked,published,null,null,List.of());
+        }
         Version(String repo, String version, String kind, String link, long checked) {
             this(repo,version,kind,link,checked,null);
         }
@@ -63,7 +69,7 @@ final class Lab {
                 Double n = number(bound, 1000);
                 if (n != null) range.add(n);
             }
-            ports.add(new Port(id, name, validRepo(repo) ? repo : null, score, fps, render, ram, vram,
+            ports.add(new Port(id, name, Forge.portRepo(id,repo), score, fps, render, ram, vram,
                     m.path("memoryAtLeast").path("ram").asBoolean(), m.path("memoryAtLeast").path("vram").asBoolean(),
                     testers, m.path("reports").asInt(), m.path("withEvidence").asInt(),
                     number(m.get("worksShare"), 1), number(m.get("crashesPerHour"), 10000),

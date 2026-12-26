@@ -23,20 +23,17 @@ class Store {
 
     @PostConstruct
     void init() throws IOException {
-        if (latestTime() == 0) {
-            save(snapshot(seed("lab")));
-            Snapshot older = snapshot(seed("archive"));
-            db.update("insert into lab_snapshot values (?, ?)", older.at(), encode(older));
-        }
-        if (hardwareTime() == 0) save(hardware(seed("samples")));
+        if(latestTime()==0)save(snapshot(seed("archive")));
+        save(snapshot(seed("lab")));
+        save(hardware(seed("samples")));
         var existing = versions();
-        for (var item : seed("versions")) {
+        for(String source:List.of("versions","hub"))for (var item : seed(source)) {
             Version v = json.treeToValue(item, Version.class);
             var old=existing.get(v.repo());
-            if (old==null) save(v);
+            if (old==null || old.checked()<v.checked()) save(v);
             else if (old.published()==null && v.published()!=null && "release".equals(old.kind())
                     && Objects.equals(old.version(),v.version())) {
-                var dated=new Version(old.repo(),old.version(),old.kind(),old.link(),old.checked(),v.published());
+                var dated=new Version(old.repo(),old.version(),old.kind(),old.link(),old.checked(),v.published(),old.sha(),old.commitAt(),old.changes());
                 db.update("update github_version set payload=? where repo=?",encode(dated),old.repo());
             }
         }
@@ -71,7 +68,7 @@ class Store {
     }
 
     @Transactional
-    public void save(Version v) {
+    public synchronized void save(Version v) {
         Version old = versions().get(v.repo());
         if (old != null && old.checked() >= v.checked()) return;
         if (v.version() != null && (old == null || !v.version().equals(old.version()))) {

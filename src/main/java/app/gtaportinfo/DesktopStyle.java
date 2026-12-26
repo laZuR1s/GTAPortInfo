@@ -13,13 +13,49 @@ import static app.gtaportinfo.DesktopModel.*;
 import static app.gtaportinfo.Lab.Port;
 
 final class DesktopStyle {
-    static final Color BG=c(0x0c0d14), SURFACE=c(0x151620), HEADER=c(0x1c1d2a), LINE=c(0x2b2d3a),
-        FG=c(0xf8f7ff), MUTED=c(0xaaaec1), PINK=c(0xff78ab), MINT=c(0x66e5c1), GOLD=c(0xffcb76),
-        PURPLE=c(0xb993fe), LOW=c(0x242533);
-    static BufferedImage logo, city;
+    static final Color BG=c(0x0d0d1a), SURFACE=c(0x191b2e), HEADER=c(0x28283f), LINE=c(0x484960),
+        FG=c(0xf8f7ff), MUTED=c(0xc7c9de), PINK=c(0xff78ab), MINT=c(0x66e5c1), GOLD=c(0xffcb76),
+        PURPLE=c(0xb993fe), LOW=c(0x30324a);
+    static BufferedImage logo,city,frost;
+    static int glass=55;
+    static void backdrop(Graphics2D g,int w,int h){
+        g.setColor(BG);g.fillRect(0,0,w,h);
+        if(glass==0||w<1||h<1)return;
+        if(frost!=null){
+            g.setComposite(AlphaComposite.SrcOver.derive(glass*.0042f));
+            g.drawImage(frost,0,0,w,h,null);
+            g.setComposite(AlphaComposite.SrcOver);
+        }
+        float radius=Math.max(w,h)*.78f;
+        g.setPaint(new RadialGradientPaint(0,0,radius,new float[]{0,1},
+                new Color[]{new Color(88,91,199,glass+15),new Color(46,21,88,0)}));
+        g.fillRect(0,0,w,h);
+        g.setPaint(new RadialGradientPaint(w,h,radius,new float[]{0,1},
+                new Color[]{new Color(147,50,116,glass),new Color(71,16,68,0)}));
+        g.fillRect(0,0,w,h);
+    }
+    static void sheet(Graphics base,JComponent comp,Color fill,int arc){
+        var g=(Graphics2D)base.create();smooth(g);
+        int w=comp.getWidth()-1,h=comp.getHeight()-1;
+        int alpha=255-glass;
+        g.setColor(new Color(fill.getRed(),fill.getGreen(),fill.getBlue(),alpha));
+        g.fillRoundRect(0,0,w,h,arc,arc);
+        g.setPaint(new GradientPaint(0,0,new Color(224,230,255,glass/4),0,Math.max(2,h),new Color(135,141,205,3)));
+        g.fillRoundRect(0,0,w,h,arc,arc);
+        g.setPaint(new GradientPaint(0,0,new Color(232,235,255,24+glass/3),0,Math.max(h,1),new Color(196,178,250,16)));
+        g.drawRoundRect(0,0,w,h,arc,arc);g.dispose();
+    }
+    static JPanel sheetPanel(LayoutManager layout,Color color,int arc){
+        var p=new JPanel(layout){
+            protected void paintComponent(Graphics g){sheet(g,this,getBackground(),arc);}
+        };
+        p.setOpaque(false);p.setBackground(color);return p;
+    }
     static void loadImages() throws IOException {
         logo=ImageIO.read(DesktopStyle.class.getResource("/logo.png"));
         city=ImageIO.read(DesktopStyle.class.getResource("/city.png"));
+        frost=new BufferedImage(36,19,BufferedImage.TYPE_INT_RGB);
+        var g=frost.createGraphics();g.drawImage(city.getScaledInstance(36,19,Image.SCALE_AREA_AVERAGING),0,0,null);g.dispose();
     }
     static Color c(int n){return new Color(n);}
     static Font font(int size,boolean bold){return new Font("Segoe UI",bold?Font.BOLD:Font.PLAIN,size);}
@@ -29,9 +65,9 @@ final class DesktopStyle {
         UIManager.put("defaultFont",font(14,false));
         UIManager.put("Panel.background",BG);
         UIManager.put("Label.foreground",FG);
-        UIManager.put("Button.arc",16);
-        UIManager.put("Component.arc",14);
-        UIManager.put("TextComponent.arc",14);
+        UIManager.put("Button.arc",22);
+        UIManager.put("Component.arc",20);
+        UIManager.put("TextComponent.arc",20);
         UIManager.put("Component.focusColor",PINK);
         UIManager.put("Component.borderColor",LINE);
         UIManager.put("Button.background",LOW);
@@ -40,6 +76,9 @@ final class DesktopStyle {
         UIManager.put("Button.foreground",FG);
         UIManager.put("Button.minimumWidth",0);
         UIManager.put("ComboBox.background",LOW);
+        UIManager.put("Slider.trackValueColor",PINK);
+        UIManager.put("Slider.thumbColor",PINK);
+        UIManager.put("ComboBox.buttonBackground",LOW);
         UIManager.put("TextField.background",LOW);
         UIManager.put("ScrollPane.background",BG);
         UIManager.put("ScrollBar.track",BG);
@@ -95,8 +134,8 @@ final class DesktopStyle {
     static JButton selected(String s,boolean on,Runnable cb){
         JButton b=btn(s,cb);
         if(on){
-            b.setBackground(c(0x492139));b.setForeground(c(0xff99c2));
-            b.putClientProperty("FlatLaf.style","borderColor: #7c3756; hoverBackground: #622b44; focusedBackground: #542642");
+            b.setBackground(c(0x5c2b52));b.setForeground(c(0xffc2df));
+            b.putClientProperty("FlatLaf.style","borderColor: #b76094; hoverBackground: #622b44; focusedBackground: #542642");
         }
         return b;
     }
@@ -152,13 +191,14 @@ final class DesktopStyle {
         pane.setBorder(null);
         pane.getVerticalScrollBar().setUnitIncrement(24);
         pane.getHorizontalScrollBar().setUnitIncrement(24);
-        pane.getViewport().setBackground(BG);
+        pane.setOpaque(false);pane.getViewport().setOpaque(false);
+        pane.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
         return pane;
     }
     static class Stack extends JPanel implements Scrollable {
         Stack(int pad){
             setLayout(new BoxLayout(this,BoxLayout.Y_AXIS));
-            setBorder(new EmptyBorder(pad,pad,pad,pad));setBackground(BG);
+            setBorder(new EmptyBorder(pad,pad,pad,pad));setBackground(BG);setOpaque(false);
         }
         void gap(int pixels){add(Box.createVerticalStrut(pixels));}
         void block(JComponent c,int height){
@@ -181,6 +221,7 @@ final class DesktopStyle {
     }
     static JPanel cells(Color fill,java.util.function.IntFunction<int[]> columns,Component...components){
         JPanel p=new JPanel(null){
+            protected void paintComponent(Graphics g){sheet(g,this,getBackground(),18);}
             public void doLayout(){
                 int[] widths=columns.apply(getWidth());
                 int space=getWidth()-22,weight=0,x=11;
@@ -190,20 +231,21 @@ final class DesktopStyle {
                     Component cell=getComponent(i);
                     cell.setVisible(widths[i]!=0);
                     if(widths[i]==0)continue;
-                    int h=cell instanceof AbstractButton?Math.min(33,getHeight()-4):getHeight()-2;
+                    int h=cell instanceof AbstractButton?Math.min(33,getHeight()-4):
+                            cell instanceof JComboBox<?>?Math.min(38,getHeight()-6):getHeight()-2;
                     cell.setBounds(x+4,(getHeight()-h)/2,Math.max(1,w-8),h);
                     x+=w;
                 }
             }
         };
         p.setBackground(fill);
-        p.setBorder(BorderFactory.createMatteBorder(0,0,1,0,LINE));
+        p.setOpaque(false);
         for(Component cell:components)p.add(cell);
         return p;
     }
     static JPanel two(String top,String bottom,Color color){
         JPanel p=panel(new GridLayout(2,1));
-        JLabel a=text(top,15,true,color),b=text(bottom,13,false,MUTED);
+        JLabel a=text(top,15,true,color),b=text(bottom,14,false,MUTED);
         a.setVerticalAlignment(SwingConstants.BOTTOM);b.setVerticalAlignment(SwingConstants.TOP);
         p.add(a);p.add(b);
         return p;
@@ -267,14 +309,14 @@ final class DesktopStyle {
             g.setPaint(new GradientPaint(w*.31f,0,night,w*.62f,0,new Color(19,22,46,0)));
             g.fillRect(0,0,w,h);
             g.setColor(PINK);g.fillRect(32,33,24,2);
-            g.setFont(font(12,true));g.drawString("М О Н И Т О Р И Н Г   П О Р Т О В",66,38);
+            g.setFont(font(12,true));g.drawString(I18n.tr("М О Н И Т О Р И Н Г   П О Р Т О В","P O R T   M O N I T O R"),66,38);
             g.setFont(new Font("Arial",Font.BOLD,48));g.setColor(FG);
             g.drawString("GTA VI",30,96);
             int x=30+g.getFontMetrics().stringWidth("GTA VI ");
-            g.setPaint(new GradientPaint(x,0,c(0xff996d),x+145,0,c(0xd967fc)));g.drawString("на ПК",x,96);
+            g.setPaint(new GradientPaint(x,0,c(0xff996d),x+145,0,c(0xd967fc)));g.drawString(I18n.tr("на ПК","on PC"),x,96);
             g.setFont(font(14,true));g.setColor(c(0xdcd8ee));
-            g.drawString(snapshot.ports().size()+" портов      /      "+snapshot.testers()+" тестировщиков      /      "
-                +snapshot.reports()+" отчётов",33,137);
+            g.drawString(snapshot.ports().size()+I18n.tr(" портов      /      "," ports      /      ")+snapshot.testers()+I18n.tr(" тестировщиков      /      "," testers      /      ")
+                +snapshot.reports()+I18n.tr(" отчётов"," reports"),33,137);
             g.dispose();
         }
     }

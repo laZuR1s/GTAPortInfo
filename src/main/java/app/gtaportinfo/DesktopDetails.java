@@ -10,16 +10,17 @@ import static app.gtaportinfo.DesktopStyle.*;
 import static app.gtaportinfo.DesktopModel.*;
 import static app.gtaportinfo.Lab.*;
 import app.gtaportinfo.Lab.Point;
+import static app.gtaportinfo.I18n.*;
 
 final class DesktopDetails {
     static void browse(Component owner,String url){
         try {
             var uri=URI.create(url);
-            if(!"https".equals(uri.getScheme()) || !List.of("github.com","portwatch-vi.xyz").contains(uri.getHost()))
+            if(!Forge.canOpen(uri))
                 throw new IllegalArgumentException();
             Desktop.getDesktop().browse(uri);
         } catch(Exception ex){
-            JOptionPane.showMessageDialog(owner,"Не удалось открыть ссылку в браузере.","GTAPortInfo",JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(owner,tr("Не удалось открыть ссылку в браузере.","Could not open the link in your browser."),"GTAPortInfo",JOptionPane.WARNING_MESSAGE);
         }
     }
     static void open(DesktopPanel parent,Stack body,String title,int height){
@@ -27,26 +28,26 @@ final class DesktopDetails {
     }
     static void method(DesktopPanel parent){
         Stack page=new Stack(24);
-        page.block(title("Источники и методика"),44);
-        page.block(small("Снимок Lab от "+time(parent.m.data.lab().at())+"     •     Замеры ПК от "+time(parent.m.data.samples().at())),30);
-        page.label("Данные");
+        page.block(title(tr("Источники и методика","Sources and methodology")),44);
+        page.block(small(tr("Снимок Lab от ","Lab snapshot from ")+time(parent.m.data.lab().at())+tr("     •     Замеры ПК от ","     •     PC samples from ")+time(parent.m.data.samples().at())),30);
+        page.label(tr("Данные","Data"));
         page.block(row(btn("PortWatch Lab ↗",()->browse(parent,"https://portwatch-vi.xyz/lab/")),space(8),
-            btn("Замеры ПК ↗",()->browse(parent,"https://portwatch-vi.xyz/fps/")),space(8),
-            btn("Архив ↗",()->browse(parent,"https://github.com/4lwayz/portwatch-vi/blob/main/data/community.json"))),45);
-        page.label("Как читать рейтинг");
+            btn(tr("Замеры ПК ↗","PC samples ↗"),()->browse(parent,"https://portwatch-vi.xyz/fps/")),space(8),
+            btn(tr("Архив ↗","Archive ↗"),()->browse(parent,"https://github.com/4lwayz/portwatch-vi/blob/main/data/community.json"))),45);
+        page.label(tr("Как читать рейтинг","Reading the rankings"));
         for(String s:List.of(
-            "В рейтинг входят активные играбельные порты с 25 и более тестировщиками в режиме RT.",
-            "Балл Lab учитывает скорость, полноту графики относительно консоли и расход памяти.",
-            "FPS Lab — оценка для уровня RTX 4070 и Ryzen 7 7700X. В тестах включена трассировка лучей,",
-            "рендер идёт в 1440p с выводом в 4K. Генерация кадров выключена.",
-            "При выборе AMD или NVIDIA меняются FPS и порядок по FPS. Прочие показатели общие.",
-            "Прочерк означает отсутствие данных. Доля запусков и вылеты в час оцениваются раздельно.",
-            "Сборщик ищет релиз на GitHub, затем тег или коммит. Замеры могут охватывать разные версии.",
-            "Интернет нужен для обновления каждые 30 минут. При сбое доступен сохранённый снимок."))page.block(small(s),23);
-        page.label("Управление");
-        page.block(small("Ctrl + 1…5 — вкладки     •     Ctrl + F — поиск     •     F5 — обновить     •     Esc — закрыть карточку"),30);
-        page.block(small("GTAPortInfo " + AppUpdates.CURRENT + "   /   Java 21   /   Локальная база H2"),30);
-        open(parent,page,"GTAPortInfo   •   Справка",660);
+            tr("В рейтинг входят активные играбельные порты с 25 и более тестировщиками в режиме RT.","Ranked ports must be active and playable with at least 25 RT-on testers."),
+            tr("Балл Lab учитывает скорость, полноту графики относительно консоли и расход памяти.","Lab scores reflect speed, rendering completeness relative to the console and memory use."),
+            tr("FPS Lab — оценка для уровня RTX 4070 и Ryzen 7 7700X. В тестах включена трассировка лучей,","Lab FPS estimates performance on RTX 4070 and Ryzen 7 7700X-class hardware."),
+            tr("рендер идёт в 1440p с выводом в 4K. Генерация кадров выключена.","Ray tracing is enabled at 1440p upscaled to 4K. Frame generation is disabled."),
+            tr("При выборе AMD или NVIDIA меняются FPS и порядок по FPS. Прочие показатели общие.","AMD and NVIDIA filter FPS and its ordering. Other metrics include all platforms."),
+            tr("Прочерк означает отсутствие данных. Доля запусков и вылеты в час оцениваются раздельно.","A dash means unavailable. Launch success and crashes per hour are separate metrics."),
+            tr("Проекты без замеров доступны в глобальном поиске. Релизы и коммиты показаны отдельно.","Global search includes projects without samples. Release and commit dates are separate."),
+            tr("Интервал обновлений можно изменить в настройках. Без сети доступен последний снимок.","Set the refresh interval in Settings. The last snapshot stays available offline.")))page.block(small(s),23);
+        page.label(tr("Управление","Controls"));
+        page.block(small(tr("Ctrl + 1…7 — вкладки    •    Ctrl + K — поиск везде    •    F5 — обновить    •    Esc — закрыть","Ctrl + 1…7 — tabs    •    Ctrl + K — global search    •    F5 — refresh    •    Esc — close")),30);
+        page.block(small("GTAPortInfo " + AppUpdates.CURRENT + tr("   /   Java 21   /   Локальная база H2","   /   Java 21   /   Local H2 database")),30);
+        open(parent,page,tr("GTAPortInfo   •   Справка","GTAPortInfo   •   Help"),660);
     }
 
     static void show(DesktopPanel parent,Port p){
@@ -57,64 +58,70 @@ final class DesktopDetails {
     static Stack body(DesktopPanel parent,Port p){
         DesktopModel m=parent.m;
         Stack page=new Stack(18);
-        var toggle=selected(m.picked.contains(p.id())?"Убрать из сравнения":"Добавить в сравнение",
+        var toggle=selected(m.picked.contains(p.id())?tr("Убрать из сравнения","Remove from comparison"):tr("Добавить в сравнение","Add to comparison"),
                 m.picked.contains(p.id()),()->{});
         toggle.addActionListener(e->{
             if(!m.picked.contains(p.id()) && m.picked.size()>=4){
-                JOptionPane.showMessageDialog(toggle,"Уже выбрано четыре порта. Уберите один из сравнения.");return;
+                JOptionPane.showMessageDialog(toggle,tr("Уже выбрано четыре порта. Уберите один из сравнения.","Four ports already selected. Remove a port first."));return;
             }
             parent.toggle(p);
-            toggle.setText(m.picked.contains(p.id())?"Убрать из сравнения":"Добавить в сравнение");
+            toggle.setText(m.picked.contains(p.id())?tr("Убрать из сравнения","Remove from comparison"):tr("Добавить в сравнение","Add to comparison"));
         });
         page.block(row(title(p.name()),glue(),parent.followButton(p),space(8),toggle,space(10),parent.github(p)),43);
         Version v=m.data.version(p);
+        if(Forge.of(p.repo())!=null){
+            page.block(row(small(tr("Последний коммит   ","Latest commit   ")+(v==null||v.commitAt()==null?"—":time(v.commitAt()*1000))),
+                    glue(),btn(tr("История изменений","Changelog"),()->{
+                        if(parent.getRootPane().getGlassPane() instanceof CardOverlay overlay)overlay.dismiss();
+                        parent.catalog.open(p.repo());
+                    })),42);
+        }
         if(v!=null&&v.link()!=null){
             page.block(row(plain(m.label(p)+"  ↗",()->browse(parent,v.link())),space(12),
-                    small("Дата релиза   "+m.released(p)),space(18),small("Проверка   "+time(v.checked()*1000)),glue()),36);
-        }else page.block(small(v!=null&&"blocked".equals(v.kind())?"GitHub закрыл доступ к репозиторию.":"Актуальный релиз GitHub недоступен."),34);
-        page.block(small("Замеры от "+time(m.data.lab().at())+" по всему проекту. Точные версии в отчётах не указаны."),28);
+                    small(tr("Дата релиза   ","Released   ")+m.released(p)),space(18),small(tr("Проверка   ","Checked   ")+time(v.checked()*1000)),glue()),36);
+        }else page.block(small(v!=null&&"blocked".equals(v.kind())?tr("Доступ к репозиторию закрыт.","Repository access blocked."):tr("Данные о релизе недоступны.","No release information available.")),34);
+        page.block(small(tr("Замеры от ","Samples from ")+time(m.data.lab().at())+tr(" по всему проекту. Точные версии в отчётах не указаны."," cover the project. Exact builds are not specified.")),28);
         page.gap(10);
         var stats=panel(new GridLayout(3,3,7,7));
-        stats.add(stat("Оценка Lab",num(p.score())+"%",PINK));
+        stats.add(stat(tr("Оценка Lab","Lab score"),num(p.score())+"%",PINK));
         stats.add(stat("FPS Lab",num(p.fps()),MINT));
-        stats.add(stat("Графика",percent(p.graphics()),PURPLE));
-        stats.add(stat("Успешный запуск",percent(p.works()),FG));
-        stats.add(stat("Вылеты / ч",crashes(p),FG));
-        stats.add(stat("Тестировщики",""+p.testers(),FG));
-        stats.add(stat("Расход ОЗУ",mem(p.ram(),p.ramMin()),FG));
-        stats.add(stat("Видеопамять",mem(p.vram(),p.vramMin()),FG));
-        stats.add(stat("Диапазон FPS",p.range().size()==2?num(p.range().get(0))+" – "+num(p.range().get(1)):"—",FG));
+        stats.add(stat(tr("Графика","Graphics"),percent(p.graphics()),PURPLE));
+        stats.add(stat(tr("Успешный запуск","Successful launch"),percent(p.works()),FG));
+        stats.add(stat(tr("Вылеты / ч","Crashes / h"),crashes(p),FG));
+        stats.add(stat(tr("Тестировщики","Testers"),""+p.testers(),FG));
+        stats.add(stat(tr("Расход ОЗУ","RAM usage"),mem(p.ram(),p.ramMin()),FG));
+        stats.add(stat(tr("Видеопамять","VRAM"),mem(p.vram(),p.vramMin()),FG));
+        stats.add(stat(tr("Диапазон FPS","FPS range"),p.range().size()==2?num(p.range().get(0))+" – "+num(p.range().get(1)):"—",FG));
         page.block(stats,211);
-        page.label("Динамика FPS");
+        page.label(tr("Динамика FPS","FPS history"));
         List<Point> history=m.data.history().getOrDefault(p.id(),List.of());
-        if(history.size()<2)page.block(small("Пока один замер. График появится после следующего снимка."),36);
+        if(history.size()<2)page.block(small(tr("Пока один замер. График появится после следующего снимка.","Only one sample so far. The chart will appear with the next snapshot.")),36);
         else {
             var trend=new Trend(history);
             var legend=small(trend.caption());
             var delta=history.getLast().fps()-history.getFirst().fps();
-            page.block(row(legend,glue(),text((delta>0?"+":"")+num(delta)+" FPS за период",14,true,delta<0?GOLD:MINT)),29);
+            page.block(row(legend,glue(),text((delta>0?"+":"")+num(delta)+tr(" FPS за период"," FPS over period"),14,true,delta<0?GOLD:MINT)),29);
             page.block(trend,108);
             var slider=new JSlider(0,history.size()-1,history.size()-1);
             slider.addChangeListener(e->{trend.index=slider.getValue();legend.setText(trend.caption());trend.repaint();});
             page.block(slider,24);
             page.block(row(small(time(history.getFirst().at())),glue(),small(time(history.getLast().at()))),26);
         }
-        page.label("Платформы");
+        page.label(tr("Платформы","Platforms"));
         int[] widths={-2,-1,-1};
         for(var map:List.of(p.vendors(),p.systems())){
-            map.forEach((name,s)->page.block(cells(SURFACE,widths,text(name,14,true,FG),small(s.reports()+" отч."),
+            map.forEach((name,s)->page.block(cells(SURFACE,widths,text(name,14,true,FG),small(s.reports()+tr(" отч."," reports")),
                     text(num(s.fps())+" FPS",14,true,MINT)),37));
         }
-        page.label("Качество графики");
+        page.label(tr("Качество графики","Graphics quality"));
         p.features().forEach((key,value)->page.block(cells(SURFACE,new int[]{200,-1},
-                small(FEATURES.getOrDefault(key,key)),graph(value)),33));
-        if(p.features().isEmpty())page.block(small("Нет разбивки по элементам графики."),30);
-        page.block(small("Отчётов — "+p.reports()+"     •     С подтверждением — "+p.evidence()),42);
+                small(feature(key)),graph(value)),33));
+        if(p.features().isEmpty())page.block(small(tr("Нет разбивки по элементам графики.","No breakdown available.")),30);
+        page.block(small(tr("Отчётов — ","Reports — ")+p.reports()+tr("     •     С подтверждением — ","     •     With evidence — ")+p.evidence()),42);
         return page;
     }
     static JPanel stat(String title,String value,Color color){
-        var block=panel(new GridLayout(2,1));
-        block.setOpaque(true);block.setBackground(HEADER);
+        var block=sheetPanel(new GridLayout(2,1),HEADER,20);
         block.setBorder(BorderFactory.createEmptyBorder(8,14,8,10));
         block.add(small(title));block.add(text(value,17,true,color));
         return block;
@@ -127,7 +134,7 @@ final class DesktopDetails {
         String caption(){
             var sample=points.get(index);
             return time(sample.at())+"    ·    "+num(sample.fps())+" FPS"+
-                    (sample.release()==null?"":"    ·    На GitHub к этой дате — "+sample.release());
+                    (sample.release()==null?"":tr("    ·    Версия на дату замера — ","    ·    Version on this date — ")+sample.release());
         }
         protected void paintComponent(Graphics original){
             Graphics2D g=(Graphics2D)original.create();smooth(g);

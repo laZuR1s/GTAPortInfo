@@ -9,6 +9,7 @@ import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import static app.gtaportinfo.Lab.*;
+import static app.gtaportinfo.I18n.*;
 
 final class DesktopModel {
     private static final Locale RU = Locale.forLanguageTag("ru-RU");
@@ -21,6 +22,17 @@ final class DesktopModel {
         Map.entry("characters","Персонажи"),Map.entry("vegetation","Растительность"),Map.entry("water","Вода"),
         Map.entry("sky","Небо"),Map.entry("reflections","Отражения"),Map.entry("raytracing","Трассировка лучей"),
         Map.entry("vehicles","Транспорт"),Map.entry("hud","Интерфейс"));
+    static String[] sorts(){return english?new String[]{"Score","FPS","Graphics","Launch","Crashes / h","Testers","VRAM"}:SORTS;}
+    static String feature(String key){
+        if(!english)return FEATURES.getOrDefault(key,key);
+        return switch(key){case "raytracing"->"Ray tracing";case "hud"->"HUD";default->Character.toUpperCase(key.charAt(0))+key.substring(1);};
+    }
+    static String optionLabel(String s){
+        if(!english)return s;
+        if(ANY_CPU.equals(s))return "Any CPU";
+        if(ANY_RAM.equals(s))return "Any capacity";
+        return s.replace(" ГБ"," GB");
+    }
     record Data(Snapshot lab, Hardware samples, Map<String,Version> versions,
                 Map<String,List<Point>> history, Collector.State state) {
         static Data load(Store store, Collector collector, ObjectMapper mapper) throws IOException {
@@ -33,6 +45,7 @@ final class DesktopModel {
     record Result(Port port, int count, double fps, Double low, int lows) {}
     final LinkedHashSet<String> picked = new LinkedHashSet<>();
     final LinkedHashSet<String> follows = new LinkedHashSet<>();
+    final LinkedHashSet<String> tracked = new LinkedHashSet<>();
     final List<String> news = new ArrayList<>();
     final Properties prefs = new Properties();
     private final Path file;
@@ -45,6 +58,9 @@ final class DesktopModel {
     DesktopModel(Path dir, Data d) throws IOException {
         file=dir.resolve("settings.properties");
         if(Files.isRegularFile(file)) try(InputStream in=Files.newInputStream(file)){prefs.load(in);}
+        I18n.use(option("english",false));
+        DesktopStyle.glass=number("glass",55,0,100);
+        for(String key:prefs.getProperty("tracked","").split(","))if(Forge.of(key)!=null)tracked.add(key);
         gpu=prefs.getProperty("gpu","");
         cpu=prefs.getProperty("cpu",ANY_CPU);
         ram=prefs.getProperty("ram",ANY_RAM);
@@ -69,13 +85,38 @@ final class DesktopModel {
             }
             prefs.setProperty("repo."+v.repo(),v.version());
         }
+        for(String key:tracked){
+            Version item=data.versions.get(key);
+            if(item==null || item.version()==null)continue;
+            String id="watch."+key;
+            String prev=prefs.getProperty(id);
+            if(prev!=null&&!prev.equals(item.version())){
+                news.addFirst(time(item.checked()*1000)+"     "+Forge.name(key)+"     "+prev+"  →  "+item.version());
+                unread=true;
+            }
+            prefs.setProperty(id,item.version());
+        }
         while(news.size()>40) news.removeLast();
         if(!gpus().contains(gpu)) gpu="";
         if(!cpus().contains(cpu)) cpu=ANY_CPU;
         if(!rams().contains(ram)) ram=ANY_RAM;
         save();
     }
+    boolean option(String key,boolean fallback){return Boolean.parseBoolean(prefs.getProperty(key,String.valueOf(fallback)));}
+    int number(String key,int fallback,int min,int max){
+        try{return Math.clamp(Integer.parseInt(prefs.getProperty(key)),min,max);}
+        catch(NumberFormatException ex){return fallback;}
+    }
+    void setting(String key,Object value){prefs.setProperty(key,String.valueOf(value));save();}
+    boolean enabled(Forge f){return option("source."+f.name(),true);}
+    void track(String key){
+        if(Forge.of(key)==null)throw new IllegalArgumentException();
+        if(!tracked.remove(key)){tracked.add(key);accept(data);}
+        else{prefs.remove("watch."+key);save();}
+    }
+    int followCount(){return follows.size()+tracked.size();}
     void save() {
+        prefs.setProperty("tracked",String.join(",",tracked));
         prefs.setProperty("gpu",gpu);
         prefs.setProperty("cpu",cpu);
         prefs.setProperty("ram",ram);
@@ -85,7 +126,7 @@ final class DesktopModel {
         for(int i=0;i<news.size();i++)prefs.setProperty("alert."+i,news.get(i));
         try {
             Path temp=file.resolveSibling("settings.tmp");
-            try(var out=Files.newOutputStream(temp)){prefs.store(out,"GTAPortInfo Desktop");}
+            try(var out=Files.newOutputStream(temp)){prefs.store(out,"GTAPortInfo");}
             Files.move(temp,file,StandardCopyOption.REPLACE_EXISTING);
         } catch(IOException ex) {System.err.println(ex.getMessage());}
     }
@@ -114,7 +155,7 @@ final class DesktopModel {
     }
     String released(Port p){
         Version v=data.version(p);
-        if(v==null||v.published()==null||!"release".equals(v.kind()))return "—";
+        if(v==null||v.published()==null)return "—";
         return Instant.ofEpochSecond(v.published()).atZone(ZoneId.systemDefault())
                 .format(DateTimeFormatter.ofPattern("dd.MM.yyyy"));
     }
@@ -164,15 +205,15 @@ final class DesktopModel {
         return (sorted.get((n-1)/2)+sorted.get(n/2))/2;
     }
     static String time(long ms){return TIME.format(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()));}
-    static String num(Double n){return n==null?"—":String.format(RU,"%.1f",n);}
+    static String num(Double n){return n==null?"—":String.format(english?Locale.US:RU,"%.1f",n);}
     static String percent(Double n){return n==null?"—":Math.round(n*100)+"%";}
-    static String mem(double n,boolean min){return (min?"≥ ":"")+(n==(int)n?String.valueOf((int)n):num(n))+" ГБ";}
-    static String crashes(Port p){return p.crashes()==null?"—":String.format(RU,"%.2f",p.crashes());}
+    static String mem(double n,boolean min){return (min?"≥ ":"")+(n==(int)n?String.valueOf((int)n):num(n))+unit();}
+    static String crashes(Port p){return p.crashes()==null?"—":String.format(english?Locale.US:RU,"%.2f",p.crashes());}
     String label(Port p){
         var v=data.version(p);
-        if(v==null)return "Версия неизвестна";
-        if("blocked".equals(v.kind()))return "Доступ закрыт";
-        if(v.version()==null)return "Версия неизвестна";
-        return switch(v.kind()){case "tag"->"Тег "+v.version();case "commit"->"#"+v.version();default->v.version();};
+        if(v==null)return tr("Версия неизвестна","No version");
+        if("blocked".equals(v.kind()))return tr("Доступ закрыт","Blocked");
+        if(v.version()==null)return tr("Версия неизвестна","No version");
+        return switch(v.kind()){case "tag"->tr("Тег ","Tag ")+v.version();case "preview"->"β "+v.version();case "commit"->"#"+v.version();default->v.version();};
     }
 }
