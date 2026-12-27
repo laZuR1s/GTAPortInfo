@@ -27,7 +27,7 @@ final class Catalog {
         page.block(small(tr("Введите название, владельца, тег или ссылку на репозиторий. Для поиска в сети нажмите Enter.",
             "Search by project, owner, tag or repository URL. Press Enter to search online.")),34);
         input=new JTextField(query);
-        input.putClientProperty("JTextField.placeholderText",tr("Например, Vodka Continued","Try Vodka Continued"));
+        input.putClientProperty("JTextField.placeholderText",tr("Название порта или ссылка","Port name or URL"));
         input.putClientProperty("JTextField.showClearButton",true);
         input.addActionListener(e->search());
         input.getDocument().addDocumentListener(new javax.swing.event.DocumentListener(){
@@ -86,8 +86,7 @@ final class Catalog {
         while(page.getComponentCount()>start)page.remove(start);
         String q=norm(query);
         var seen=new TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
-        var keys=new LinkedHashSet<String>();
-        keys.add(Forge.VODKA);keys.addAll(m.tracked);
+        var keys=new LinkedHashSet<>(m.tracked);
         Forge.ALTERNATIVES.values().stream().sorted().map(Forge.HUB::key).forEach(keys::add);
         m.data.versions().keySet().stream().filter(k->Forge.of(k)!=null).sorted().forEach(keys::add);
         var direct=Forge.parse(query);
@@ -123,17 +122,14 @@ final class Catalog {
         page.revalidate();page.repaint();
     }
     static String date(Long seconds){return seconds==null?"—":time(seconds*1000).substring(0,10);}
-    static String label(String key,String value){
-        return Forge.VODKA.equalsIgnoreCase(key)?value.replaceFirst("^vodka-continued-",""):value;
-    }
     void rows(Stack page,Collection<String> keys){
         page.block(cells(HEADER,new int[]{-5,108,-3,116,116,128,138},small(tr("Проект","Project")),small(tr("Источник","Source")),
             small(tr("Версия","Version")),small(tr("Релиз","Release")),small(tr("Коммит","Commit")),
             small(tr("Подписка","Following")),small(tr("История","History"))),39);
         for(var key:keys){
             var v=m.data.versions().get(key);
-            String version=v!=null&&v.version()!=null?label(key,v.version()):"—";
-            var desc=two(Forge.name(key),Forge.path(key).split("/")[0],key.equals(Forge.VODKA)?MINT:FG);
+            String version=v!=null&&v.version()!=null?v.version():"—";
+            var desc=two(Forge.name(key),Forge.path(key).split("/")[0],FG);
             var tag=small(version);tag.setToolTipText(version);
             var line=cells(SURFACE,new int[]{-5,108,-3,116,116,128,138},desc,external(key),tag,
                 small(date(v==null?null:v.published())),small(date(v==null?null:v.commitAt())),follow(key),
@@ -210,14 +206,14 @@ final class Catalog {
             if(v!=null||status.isBlank())page.block(small(tr("Нет данных о версиях.","No version data available.")),50);
             return;
         }
-        page.block(row(text(label(key,v.version()),17,true,MINT),space(18),small(tr("Релиз   ","Release   ")+date(v.published())),
+        page.block(row(text(v.version(),17,true,MINT),space(18),small(tr("Релиз   ","Release   ")+date(v.published())),
                 glue(),small(tr("Проверено   ","Checked   ")+time(v.checked()*1000))),40);
         page.block(row(small(tr("Последний коммит   ","Latest commit   ")+(v.commitAt()==null?"—":time(v.commitAt()*1000))),
                 space(8),v.sha()==null?glue():plain(v.sha().substring(0,7)+" ↗",()->DesktopDetails.browse(view,Forge.commitLink(key,v.sha()))),glue()),34);
         page.label(tr("История изменений","Changelog"));
         if(v.changes().isEmpty())page.block(small(tr("Описание релизов недоступно.","Release notes unavailable.")),40);
         for(var c:v.changes()){
-            var open=plain(label(key,c.tag())+" ↗",()->DesktopDetails.browse(view,Forge.releaseLink(key,c.tag())));
+            var open=plain(c.tag()+" ↗",()->DesktopDetails.browse(view,Forge.releaseLink(key,c.tag())));
             open.setHorizontalAlignment(SwingConstants.LEFT);
             open.setForeground(c.preview()?GOLD:PINK);
             page.gap(6);

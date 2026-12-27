@@ -86,14 +86,13 @@ class Collector {
     private void checkVersions() {
         var versions = store.versions();
         var queue=new LinkedHashSet<>(tracking);
-        queue.add(Forge.VODKA);
         store.latest().ports().stream().map(Port::repo).filter(r->Forge.of(r)!=null)
             .sorted(Comparator.comparingLong(r->versions.containsKey(r)?versions.get(r).checked():0)).forEach(queue::add);
         long now=Instant.now().getEpochSecond();
         Set<Forge> limited=ConcurrentHashMap.newKeySet();
         var eligible=queue.stream().filter(r->Forge.of(r)!=null && enabled.contains(Forge.of(r)))
                 .filter(r->!versions.containsKey(r)||now-versions.get(r).checked()>=interval*60||"seed".equals(github))
-                .sorted(Comparator.<String>comparingInt(r->r.equals(Forge.VODKA)?0:tracking.contains(r)?1:2)
+                .sorted(Comparator.<String>comparingInt(r->tracking.contains(r)?0:1)
                         .thenComparingLong(r->versions.containsKey(r)?versions.get(r).checked():0))
                 .limit(36).toList();
         boolean failed=false,checked=false;

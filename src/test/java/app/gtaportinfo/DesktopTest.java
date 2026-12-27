@@ -30,15 +30,15 @@ class DesktopTest {
     }
     @Test void nativeOnly(){
         assertFalse(collector.start());
-        assertEquals(8,model.ranking().size());
+        assertEquals(9,model.ranking().size());
         assertEquals(2,model.data.history().get("victory-bogdy").size());
     }
     @Test void hardwareAndOrdering(){
         model.gpu="RTX 4070";
-        assertEquals(5,model.results().size());
-        assertEquals(28.1,model.results().getFirst().fps());
+        assertEquals(6,model.results().size());
+        assertEquals(29.0,model.results().getFirst().fps());
         model.vendor="AMD"; model.sort=1;
-        assertEquals(40.3,model.fps(model.ranking().getFirst()));
+        assertEquals(38.3,model.fps(model.ranking().getFirst()));
         model.minFps=30;model.vram=12;
         assertTrue(model.ranking().stream().allMatch(p->p.vram()<=12&&model.fps(p)>=30));
         model.query="not-a-port";assertTrue(model.ranking().isEmpty());
@@ -63,10 +63,10 @@ class DesktopTest {
         for(var p:model.ranking())model.subscribe(p.id());
         var restored=new DesktopModel(dir,model.data);
         restored.query="no matches";
-        assertEquals(8,restored.subscriptions().size());
+        assertEquals(9,restored.subscriptions().size());
         assertTrue(restored.picked.isEmpty());
         restored.subscribe("vodka-rdna");
-        assertEquals(7,new DesktopModel(dir,model.data).subscriptions().size());
+        assertEquals(8,new DesktopModel(dir,model.data).subscriptions().size());
         assertTrue(model.subscriptions().stream().filter(p->!model.released(p).equals("—")).count()>=3);
         assertNotEquals("—",model.released(model.subscriptions().stream().filter(p->p.id().equals("victory-bogdy")).findFirst().orElseThrow()));
     }
@@ -78,9 +78,15 @@ class DesktopTest {
             var view=new DesktopPanel(model,()->false);root.setContentPane(view);
             view.navigate(6);render(root,1270,825,"catalog");
             view.catalog.input.setText("Vodka Continued");
+            assertNotNull(findButton(view,"Карточка"));
+            assertNull(findButton(view,"Изменения"));
+            findButton(view,"Подписаться").doClick();
+            assertEquals("vodka-continued",model.subscriptions().getFirst().id());
+            assertTrue(model.tracked.isEmpty());
+            view.catalog.input.setText("https://git.gtahub.st/team/project");
             assertNotNull(findButton(view,"Изменения"));
             findButton(view,"Подписаться").doClick();
-            assertTrue(model.tracked.contains(Forge.VODKA));
+            assertTrue(model.tracked.contains("git.gtahub.st/team/project"));
             assertTrue(model.picked.isEmpty());
             view.navigate(4);render(root,1020,640,"following");
             findButton(view,"Изменения").doClick();
@@ -94,12 +100,12 @@ class DesktopTest {
                 assertNotNull(findButton(view,"My PC"));
                 view.navigate(2);render(root,1020,680,"computerEn");
                 view.navigate(5);render(root,1020,900,"settingsEn");
-                view.navigate(6);view.catalog.input.setText("https://git.gtahub.st/ClemEsBot1/vodka-continued");
+                view.navigate(6);view.catalog.input.setText("https://git.gtahub.st/team/project");
                 assertNotNull(findButton(view,"Changelog"));
             }finally{I18n.use(false);}
         });
         var restored=new DesktopModel(dir,model.data);
-        assertTrue(restored.tracked.contains(Forge.VODKA));
+        assertTrue(restored.tracked.contains("git.gtahub.st/team/project"));
         assertTrue(I18n.english);I18n.use(false);
     }
     @Test void overlayClick() throws Exception {
@@ -170,7 +176,7 @@ class DesktopTest {
             render(view,1270,825,"rating");
             render(view,966,623,"compact");
             view.search.setText("vodka");
-            assertEquals(1,model.ranking().size());
+            assertEquals(2,model.ranking().size());
             view.search.setText("");
             view.toggle(model.ranking().get(0));view.toggle(model.ranking().get(1));
             view.navigate(1);render(view,1120,740,"compare");

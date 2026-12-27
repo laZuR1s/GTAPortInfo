@@ -13,7 +13,6 @@ enum Forge {
     HUB("GTA Hub","git.gtahub.st"), GITHUB("GitHub","github.com"), GITLAB("GitLab","gitlab.com"),
     CODEBERG("Codeberg","codeberg.org"), CODEFLOE("CodeFloe","codefloe.com");
 
-    static final String VODKA="git.gtahub.st/ClemEsBot1/vodka-continued";
     static final Map<String,String> ALTERNATIVES=Map.of(
             "darner","TrustNo1/Darner","victory-bogdy","ByBogdy/victory-bogdy","vodka-rdna","VGLALALA/vodka-rdna",
             "coroq","InternalEXE/coroq","larpcity","gamingwithhomie69/larpcity","vodka","github/skuza-oss--vodka",
@@ -42,7 +41,7 @@ enum Forge {
         return "https://"+f.host+"/"+path(key);
     }
     static String name(String key){
-        return VODKA.equalsIgnoreCase(key)?"Vodka Continued":key.substring(key.lastIndexOf('/')+1);
+        return key.substring(key.lastIndexOf('/')+1);
     }
     static String portRepo(String id,String key){
         String parsed=parse(key);

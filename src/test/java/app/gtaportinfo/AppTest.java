@@ -20,12 +20,23 @@ class AppTest {
 
     @Test void bootstrapAndReadLocalData() throws Exception {
         var data = DesktopModel.Data.load(store,collector,json);
-        assertEquals(8, data.lab().ports().size());
+        assertEquals(9, data.lab().ports().size());
         assertEquals("PengVIn", data.lab().ports().getFirst().name());
-        assertEquals(36.1, data.lab().ports().getFirst().fps());
+        assertEquals(36.3, data.lab().ports().getFirst().fps());
         assertEquals(2, data.history().get("victory-bogdy").size());
         assertFalse(data.state().online());
         assertFalse(data.samples().rows().getFirst().gpu().isBlank());
+    }
+    @Test void labProvidesTheRepositoryAndMeasurements() throws Exception {
+        var data = DesktopModel.Data.load(store,collector,json);
+        var port = data.lab().ports().stream().filter(p -> p.id().equals("vodka-continued")).findFirst().orElseThrow();
+        assertEquals("codefloe.com/ClemEsBot1/vodka-continued", port.repo());
+        assertEquals(31.3, port.fps());
+        assertTrue(data.samples().rows().stream().anyMatch(s -> s.id().equals(port.id())));
+        assertNotNull(data.version(port).published());
+        var input = json.readTree(getClass().getResourceAsStream("/seeds/lab.json"));
+        ((ObjectNode)input.at("/builds/vodka-continued")).remove("repo");
+        assertNull(snapshot(input).ports().stream().filter(p -> p.id().equals(port.id())).findFirst().orElseThrow().repo());
     }
     @Test void rejectsEmptyAndIncompleteData() throws Exception {
         ObjectNode input=(ObjectNode)json.readTree(getClass().getResourceAsStream("/seeds/lab.json"));

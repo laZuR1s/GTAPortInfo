@@ -10,8 +10,8 @@ class ForgeTest {
     private final ObjectMapper json=new ObjectMapper();
 
     @Test void separatesReleasesFromCommitAndPreview()throws Exception{
-        var build=Forge.inspect(Forge.VODKA,123,url->{
-            assertTrue(url.startsWith("https://git.gtahub.st/api/v1/repos/ClemEsBot1/vodka-continued/"));
+        var build=Forge.inspect("git.gtahub.st/team/project",123,url->{
+            assertTrue(url.startsWith("https://git.gtahub.st/api/v1/repos/team/project/"));
             if(url.contains("/commits"))return json.readTree("""
                 [{"sha":"0123456789abcdef","commit":{"committer":{"date":"2026-01-04T12:00:00Z"}}}]
                 """);
@@ -29,7 +29,7 @@ class ForgeTest {
         assertEquals("0123456789abcdef",build.sha());
     }
     @Test void approvedHostsOnly(){
-        assertEquals(Forge.VODKA,Forge.parse("https://"+Forge.VODKA+".git"));
+        assertEquals("git.gtahub.st/team/project",Forge.parse("https://git.gtahub.st/team/project.git"));
         assertEquals("owner/project",Forge.parse("https://github.com/owner/project/"));
         assertNull(Forge.parse("https://git.gtahub.st.example.org/team/test"));
         assertNull(Forge.parse("https://git.gtahub.st/user/../secrets"));
